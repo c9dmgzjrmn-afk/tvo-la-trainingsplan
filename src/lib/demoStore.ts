@@ -32,6 +32,8 @@ const seedRehab = (): { plan: Plan; asg: Assignment } => ({
   asg: { planId: 'p3', athleteId: 'lea', weights: {}, starts: null, ends: null },
 })
 
+const demoCoaches = () => [{ id: 'c1', name: 'Trainer 1', me: true, founder: true }, { id: 'c2', name: 'Trainer 2', me: false, founder: false }]
+
 function seed(): Data {
   const exercises: Exercise[] = EX.map(([id, name, category, unit, bar]) => ({ id, name, category, unit, bar, archived: false, ...help(id) }))
   const athletes: Athlete[] = PEOPLE.map(([id, name], i) => ({ id, name, code: ['K7MPX4WQ2N', 'R3HTB9YCUD', 'W8FNE5JKAV', 'P2XGS6MDHR', 'T9CVQ4BZ7E'][i], connected: i < 4 }))
@@ -78,13 +80,14 @@ function seed(): Data {
       sessions.push(s)
     })
   })
-  return { role: 'coach', me: null, group: { id: 'g', name: 'Leistungsgruppe U18' }, athletes, exercises, plans: [...plans, rehab.plan], assignments: [...assignments, rehab.asg], sessions }
+  return { role: 'coach', me: null, group: { id: 'g', name: 'Leistungsgruppe U18' }, coaches: demoCoaches(), athletes, exercises, plans: [...plans, rehab.plan], assignments: [...assignments, rehab.asg], sessions }
 }
 
 let db: Data
 try { db = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? seed() } catch { db = seed() }
 // ältere gespeicherte Demo-Stände ergänzen
 db.exercises = db.exercises.map((e) => ({ ...help(e.id), ...e }))
+db.coaches ??= demoCoaches()
 if (db.plans.some((p) => p.starts === undefined)) {
   db.plans = db.plans.map((p) => ({ ...p, ...(p.id === 'p1' ? winter() : open) }))
   db.assignments = db.assignments.map((a) => ({ ...a, starts: null, ends: null }))
@@ -116,7 +119,9 @@ export const store: Store = {
   },
   subscribe: (cb) => { listener = cb; return () => { listener = () => {} } },
   pending: () => 0,
-  claim: async () => {}, coachLogin: async () => {}, coachSignup: async () => true, createGroup: async () => {}, signOut: async () => {},
+  claim: async () => {}, coachLogin: async () => {}, coachSignup: async () => true, createGroup: async () => {}, signOut: async () => {}, joinAsCoach: async () => {}, inviteCoach: async () => newCode(),
+  renameCoach: (name) => commit(() => { db.coaches = db.coaches.map((c) => (c.me ? { ...c, name } : c)) }),
+  removeCoach: (id) => commit(() => { db.coaches = db.coaches.filter((c) => c.id !== id) }),
   addAthlete: (name) => commit(() => { db.athletes.push({ id: uid(), name, code: newCode(), connected: false }) }),
   renameAthlete: (id, name) => commit(() => { db.athletes = db.athletes.map((a) => (a.id === id ? { ...a, name } : a)) }),
   resetCode: (id) => commit(() => { db.athletes = db.athletes.map((a) => (a.id === id ? { ...a, code: newCode(), connected: false } : a)) }),

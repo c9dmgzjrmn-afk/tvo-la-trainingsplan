@@ -105,3 +105,4 @@ a.btn{text-decoration:none}.ex-head{display:flex;align-items:center;justify-cont
 .dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dates label{display:grid;gap:4px;font-size:14px;color:var(--mute)}.dates input{appearance:none;color:var(--ink);text-align:left}
 .own-dates{padding:10px 0;border-top:1px solid var(--line);display:grid;gap:6px}.own-dates b{font-weight:600}.list.spaced{margin-top:8px}.seg button{padding-inline:2px}
 .seg button{flex:1 1 auto}@media(min-width:420px){.seg button{flex:1 1 0}}
+.hint.after,.btn.after{margin-block:12px}

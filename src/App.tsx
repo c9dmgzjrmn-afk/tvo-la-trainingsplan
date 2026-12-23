@@ -3,6 +3,7 @@ import type { Data, Session, Status } from './types'
 import { Ctx, useApp as useCtx, type AppCtx } from './lib/context'
 import { demo, store as demoStore } from './lib/demoStore'
 import { isConfigured, store as liveStore } from './lib/supabaseStore'
+import { Coaches } from './screens/Coaches'
 import { Head, Icon } from './components/ui'
 import { Progress } from './components/Progress'
 import { SessionRow, SessionView } from './components/SessionView'
@@ -143,6 +144,7 @@ function Settings({ back, onSignedOut }: { back: () => void; onSignedOut: () => 
     <><Head title="Einstellungen" back={back} />
       <div className="body">
         <p>{data.role === 'coach' ? `Du bist Trainer der Gruppe ${data.group.name}.` : `Du trainierst in der Gruppe ${data.group.name}. Dein Trainer sieht deine Trainings, die anderen Athleten sehen sie nicht.`}</p>
+        {data.role === 'coach' && data.coaches.length > 0 && <Coaches />}
         <p>{pending ? `${pending} ${pending === 1 ? 'Training wartet' : 'Trainings warten'} auf Internet und wird dann übertragen.` : 'Alles ist übertragen.'}</p>
         {DEMO ? <p className="hint">In der Demo gibt es keine Anmeldung.</p> : <button className="btn wide" onClick={() => void out()}>Abmelden</button>}
       </div></>

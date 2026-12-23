@@ -20,10 +20,12 @@ export interface Session {
   id: string; athleteId: string; planId: string | null; planTitle: string
   startedAt: string; finishedAt: string | null; rpe: number | null; note: string; entries: Entry[]
 }
+export interface Coach { id: string; name: string; me: boolean; founder: boolean }
 export interface Data {
   role: 'coach' | 'athlete'
   me: string | null
   group: Group
+  coaches: Coach[]
   athletes: Athlete[]
   exercises: Exercise[]
   plans: Plan[]
@@ -41,6 +43,10 @@ export interface Store {
   /** true: sofort angemeldet, false: E-Mail muss noch bestätigt werden */
   coachSignup(email: string, password: string): Promise<boolean>
   createGroup(name: string): Promise<void>
+  joinAsCoach(code: string, name: string): Promise<void>
+  inviteCoach(): Promise<string>
+  renameCoach(name: string): Promise<void>
+  removeCoach(id: string): Promise<void>
   signOut(): Promise<void>
   addAthlete(name: string): Promise<void>
   renameAthlete(id: string, name: string): Promise<void>

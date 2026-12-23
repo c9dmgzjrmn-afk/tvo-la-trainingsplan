@@ -23,6 +23,10 @@ select login(2, true);
 select expect(fails($$select create_group('Fremd')$$), 'anonymer Nutzer kann keine Gruppe gründen');
 select login(1, false);
 select create_group('Leichtathletik');
+reset role;
+\ir 02-mehrere-trainer.sql
+set role authenticated;
+select expect((select count(*) from coaches) = 1 and coach_group() is not null, 'bestehender Trainer bleibt nach der Ergänzung Trainer');
 select expect((select count(*) from exercises) = 17, 'Startübungen angelegt');
 select add_athlete('A'); select add_athlete('B');
 select id as a from athletes where name = 'A' \gset
@@ -73,4 +77,31 @@ select expect((select count(*) from athletes) + (select count(*) from sessions) 
 select login(1, false);
 delete from athletes where id = :'a';
 select expect((select count(*) from sessions) = 1, 'Löschen entfernt auch die Trainings');
+
+-- Zweiter Trainer
+select invite_coach() as inv \gset
+select login(2, true);
+select expect(fails(format('select join_as_coach(%L, %L)', :'inv', 'X')), 'anonymes Konto kann nicht Trainer werden');
+select login(3, true);
+select expect(fails('select invite_coach()'), 'Athlet kann keinen Trainer einladen');
+select expect((select count(*) from coaches) = 0 and fails('select * from coach_invites'), 'Athlet sieht weder Trainerliste noch Einladungen');
+select login(4, false);
+select expect(fails($$select join_as_coach('FALSCH', 'X')$$), 'falscher Trainer-Code abgelehnt');
+select expect(fails($$insert into coaches(user_id, group_id) select auth.uid(), gen_random_uuid()$$), 'niemand kann sich selbst zum Trainer machen');
+select join_as_coach(lower(:'inv'), 'Zweiter');
+select expect((select count(*) from athletes) = 1 and (select count(*) from sessions) = 1 and (select count(*) from coaches) = 2 and (select count(*) from groups) = 1, 'zweiter Trainer sieht Athleten, Trainings und Trainer');
+select add_athlete('C');
+select id as c from athletes where name = 'C' \gset
+select expect((select count(*) from athlete_codes) = 2, 'zweiter Trainer legt Athleten an und sieht Codes');
+select save_plan('{"id":"10000000-0000-0000-0000-000000000005","title":"Von Zwei","days":[],"active":true,"items":[]}', json_build_array(json_build_object('athleteId', :'c'))::jsonb);
+select expect((select count(*) from assignments where athlete_id = :'c') = 1, 'zweiter Trainer teilt Pläne zu');
+update coaches set name = 'Gekapert' where name <> 'Zweiter';
+select expect((select count(*) from coaches where name = 'Gekapert') = 0, 'Trainer kann nur sich selbst umbenennen');
+select expect(fails(format('select remove_coach(%L)', '00000000-0000-0000-0000-000000000001')), 'zweiter Trainer kann den ersten nicht entfernen');
+select login(1, false);
+select expect((select count(*) from plans where title = 'Von Zwei') = 1, 'erster Trainer sieht Pläne vom zweiten');
+select remove_coach('00000000-0000-0000-0000-000000000004');
+select login(4, false);
+select expect((select count(*) from athletes) + (select count(*) from sessions) + (select count(*) from groups) = 0, 'entfernter Trainer sieht nichts mehr');
+select expect(fails(format('select join_as_coach(%L, %L)', :'inv', 'X')), 'Trainer-Code gilt nur einmal');
 reset role;

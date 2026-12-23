@@ -13,8 +13,8 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Stepper by Step',
-        short_name: 'Stepper by Step',
+        name: 'LA Trainingsplan',
+        short_name: 'LA Trainingsplan',
         description: 'Trainingspläne und Ergebnisse für den Kraftraum',
         lang: 'de',
         start_url: '.',

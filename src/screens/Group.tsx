@@ -50,7 +50,7 @@ export function GroupScreen({ openAthlete, openSession, openSettings }: { openAt
   )
 }
 
-function NameSheet({ title, hint, value = '', action, onSave, onClose }: { title: string; hint: string; value?: string; action: string; onSave: (n: string) => Promise<boolean>; onClose: () => void }) {
+export function NameSheet({ title, hint, value = '', action, onSave, onClose }: { title: string; hint: string; value?: string; action: string; onSave: (n: string) => Promise<boolean>; onClose: () => void }) {
   const [name, setName] = useState(value)
   return (
     <Sheet title={title} onClose={onClose}>
@@ -79,7 +79,7 @@ export function AthleteScreen({ id, back, openSession, openPlan }: { id: string;
   const pct = month.length ? Math.round(month.reduce((x, s) => x + compliance(s).pct, 0) / month.length) : null
   const code = a.code ? `${a.code.slice(0, 5)} ${a.code.slice(5)}` : ''
   const copy = async () => {
-    try { await navigator.clipboard.writeText(`Dein Zugang zur App Stepper by Step:\n${location.origin + location.pathname}\nCode: ${code}`); toast('Einladung kopiert. Füge sie in eine Nachricht ein.') } catch { toast('Kopieren ging nicht. Bitte schreib den Code ab.') }
+    try { await navigator.clipboard.writeText(`Dein Zugang zur App LA Trainingsplan:\n${location.origin + location.pathname}\nCode: ${code}`); toast('Einladung kopiert. Füge sie in eine Nachricht ein.') } catch { toast('Kopieren ging nicht. Bitte schreib den Code ab.') }
   }
   return (
     <>

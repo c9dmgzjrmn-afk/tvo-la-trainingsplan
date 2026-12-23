@@ -19,6 +19,7 @@ const GERMAN: [RegExp, string][] = [
   [/already registered/i, 'Für diese E-Mail gibt es schon ein Konto.'],
   [/email not confirmed/i, 'Bitte bestätige zuerst den Link in deiner E-Mail.'],
   [/anonymous sign-ins are disabled/i, 'Die Anmeldung mit Code ist noch nicht freigeschaltet. Sag deinem Trainer Bescheid.'],
+  [/could not find the (function|table)/i, 'Dafür muss die Datenbank erst ergänzt werden.'],
   [/rate limit/i, 'Zu viele Versuche. Bitte warte ein paar Minuten.'],
   [/failed to fetch|network|load failed/i, 'Keine Verbindung. Bitte versuche es mit Internet noch einmal.'],
 ]
@@ -65,7 +66,7 @@ function enqueue(id: string, session: Session | null) {
 /** Noch nicht übertragene Eingaben gehen vor */
 function withQueue(d: Data): Data {
   const q = read<Queue>(QUEUE, {})
-  return { ...d, sessions: [...d.sessions.filter((s) => !(s.id in q)), ...Object.values(q).flatMap((x) => (x.session && (d.role === 'coach' || x.session.athleteId === d.me) ? [x.session] : []))] }
+  return { ...d, coaches: d.coaches ?? [], sessions: [...d.sessions.filter((s) => !(s.id in q)), ...Object.values(q).flatMap((x) => (x.session && (d.role === 'coach' || x.session.athleteId === d.me) ? [x.session] : []))] }
 }
 
 async function allSessions() {
@@ -82,13 +83,16 @@ async function fetchData(): Promise<Data | null> {
   if (!user) return null
   const groups = ok(await sb.from('groups').select('*'))
   if (!groups.length) return null
-  const [athletes, codes, exercises, plans, assignments, sessions] = await Promise.all([
+  const [athletes, codes, exercises, plans, assignments, sessions, coachRows] = await Promise.all([
     sb.from('athletes').select('*').order('name').then(ok), sb.from('athlete_codes').select('*').then(ok), sb.from('exercises').select('*').order('name').then(ok),
     sb.from('plans').select('*').order('created_at').then(ok), sb.from('assignments').select('*').then(ok), allSessions(),
+    // Fehlt die Tabelle noch (02-mehrere-trainer.sql), gilt nur der Gründer als Trainer
+    sb.from('coaches').select('*').order('created_at').then((r) => (r.error?.code === 'PGRST205' ? [] : ok(r))),
   ])
-  const coach = groups[0].coach_id === user.id
+  const coach = groups[0].coach_id === user.id || coachRows.some((c) => c.user_id === user.id)
   return {
     role: coach ? 'coach' : 'athlete', me: coach ? null : athletes[0]?.id ?? null, group: { id: groups[0].id, name: groups[0].name },
+    coaches: coachRows.map((c) => ({ id: c.user_id, name: c.name, me: c.user_id === user.id, founder: c.user_id === groups[0].coach_id })),
     athletes: athletes.map((a) => ({ id: a.id, name: a.name, connected: Boolean(a.user_id), code: codes.find((c) => c.athlete_id === a.id)?.code })),
     exercises: exercises.map((e) => ({ id: e.id, name: e.name, category: e.category, unit: e.unit, bar: e.bar === null ? null : Number(e.bar), archived: e.archived, cues: e.cues, videos: e.videos })),
     plans: plans.map((p) => ({ id: p.id, title: p.title, note: p.note, days: p.days, active: p.active, items: p.items, starts: p.starts, ends: p.ends, exclusive: p.exclusive })),
@@ -144,6 +148,13 @@ export const store: Store = {
   coachSignup: async (email, password) =>
     Boolean(ok(await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })).session),
   createGroup: async (name) => { ok(await sb.rpc('create_group', { p_name: name })) },
+  joinAsCoach: async (code, name) => { ok({ data: null, error: (await sb.rpc('join_as_coach', { p_code: code, p_name: name })).error }) },
+  inviteCoach: async () => ok(await sb.rpc('invite_coach')) as string,
+  renameCoach: async (name) => {
+    const id = (await sb.auth.getSession()).data.session?.user.id
+    await run(sb.from('coaches').update({ name }).eq('user_id', id ?? ''))
+  },
+  removeCoach: (id) => run(sb.rpc('remove_coach', { p_user: id })),
   signOut: async () => {
     if (Object.keys(read<Queue>(QUEUE, {})).length) await flush().catch(() => { throw new Error('Ein Training ist noch nicht übertragen. Bitte melde dich mit Internet ab.') })
     await sb.auth.signOut({ scope: 'local' })
