@@ -1,1 +1,22 @@
-# stepper-by-step
+# Stepper by Step
+
+Trainings-App für eine Leichtathletik-Gruppe: Der Trainer stellt Pläne mit Sätzen, Wiederholungen und Gewicht ein (SOLL),
+die Athleten tragen beim Training ihr IST ein, der Trainer sieht Ergebnisse und Entwicklung.
+Web-App (PWA) für Android und iPhone, Technik: Vite, React, TypeScript, Supabase.
+
+- `npm run dev`: lokal starten. Ohne Supabase-Daten läuft die Demo mit Beispieldaten.
+- `npm run build:demo`: Demo als einzelne Datei `dist-demo/kraftraum-demo.html`
+- `npm run build`: echte App nach `dist/`
+
+## Datenschutz
+Athleten brauchen keine E-Mail, nur einen Code vom Trainer. Jeder sieht nur die eigenen Daten, der Trainer alle.
+Das erzwingt die Datenbank (`supabase/schema.sql`), geprüft mit `supabase/test-rls.sql`. Schriften liegen in der App, kein Abruf bei Google.
+
+## Online stellen
+1. Eigenes Supabase-Projekt anlegen (Region EU), `supabase/schema.sql` im SQL Editor ausführen.
+2. Unter Authentication die anonyme Anmeldung ("Anonymous sign-ins") einschalten. Das Limit pro Stunde und IP-Adresse prüfen, falls sich alle im selben WLAN anmelden.
+3. `.env.production` enthält URL und Publishable key (beide dürfen öffentlich sein). Ein Push auf `main` stellt die App über GitHub Pages online (Settings > Pages > Source: GitHub Actions).
+4. Trainer registriert sich zuerst und gründet die Gruppe. Danach kann niemand sonst eine Gruppe gründen.
+
+## Noch offen
+Passwort vergessen für den Trainer, Push-Nachrichten, Test mit echtem Supabase-Projekt.
