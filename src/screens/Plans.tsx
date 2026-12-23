@@ -26,7 +26,7 @@ export function PlansScreen({ open }: { open: (id: string | null, copyOf?: strin
             <article key={p.id} className={`plan ${p.active ? '' : 'off'}`}>
               <button className="plan-main" onClick={() => open(p.id)}>
                 <h2>{p.title}</h2>
-                <p>{daysText(p.days)}, {n} {n === 1 ? 'Athlet' : 'Athleten'}{p.active ? '' : ', pausiert'}</p>
+                <p>{p.home ? 'Alternative für zuhause' : daysText(p.days)}, {n} {n === 1 ? 'Athlet' : 'Athleten'}{p.active ? '' : ', pausiert'}</p>
                 {(p.starts || p.ends) && <p>{periodText(period(p))}{phase(period(p)) === 'past' ? ', beendet' : phase(period(p)) === 'later' ? ', geplant' : ''}</p>}
                 {teams && <p>{teams}</p>}
                 {p.exclusive && <p>Ersetzt die anderen Pläne</p>}
@@ -53,7 +53,7 @@ export function PlanEditor({ id, copyOf, forAthlete, back }: { id: string | null
     if (kept) return kept
     const src = data.plans.find((p) => p.id === (id ?? copyOf))
     const asg = data.assignments.filter((a) => a.planId === src?.id)
-    const plan: Plan = src ? { ...structuredClone(src), id: id ?? uid(), title: id ? src.title : `${src.title} Kopie`.slice(0, 60) } : { id: uid(), title: '', note: '', days: [], active: true, items: [], starts: null, ends: null, exclusive: false, teams: [] }
+    const plan: Plan = src ? { ...structuredClone(src), id: id ?? uid(), title: id ? src.title : `${src.title} Kopie`.slice(0, 60) } : { id: uid(), title: '', note: '', days: [], active: true, items: [], starts: null, ends: null, exclusive: false, teams: [], home: false }
     return {
       plan, dirty: false, assigned: src ? asg.map((a) => a.athleteId) : forAthlete ? [forAthlete] : data.athletes.map((a) => a.id),
       weights: Object.fromEntries(asg.map((a) => [a.athleteId, a.weights])), dates: Object.fromEntries(asg.map((a) => [a.athleteId, { starts: a.starts, ends: a.ends }])), split: plan.items.filter((i) => !isUniform(i.sets)).map((i) => i.id),
@@ -104,7 +104,8 @@ export function PlanEditor({ id, copyOf, forAthlete, back }: { id: string | null
       <Head title={id ? 'Plan bearbeiten' : 'Neuer Plan'} back={() => (d.dirty ? setAsk('leave') : leave())} action={<button className="btn small on-head-btn" onClick={save}>Speichern</button>} />
       <div className="body">
         <label className="field">Name<input id="plan-title" maxLength={60} placeholder="z. B. Maximalkraft Beine" value={plan.title} onChange={(e) => setPlan({ title: e.target.value })} /></label>
-        <div className="field">Trainingstage<div className="days">{DAYS.map((t, i) => <button key={t} aria-pressed={plan.days.includes(i + 1)} onClick={() => setPlan({ days: plan.days.includes(i + 1) ? plan.days.filter((x) => x !== i + 1) : [...plan.days, i + 1] })}>{t}</button>)}</div><small>Ohne Tag ist der Plan jederzeit dran.</small></div>
+        <label className="switch"><input id="plan-home" type="checkbox" checked={plan.home} onChange={(e) => setPlan(e.target.checked ? { home: true, days: [] } : { home: false })} /><span>Alternative für zuhause, wenn jemand nicht zum Training kommen kann</span></label>
+        {!plan.home && <div className="field">Trainingstage<div className="days">{DAYS.map((t, i) => <button key={t} aria-pressed={plan.days.includes(i + 1)} onClick={() => setPlan({ days: plan.days.includes(i + 1) ? plan.days.filter((x) => x !== i + 1) : [...plan.days, i + 1] })}>{t}</button>)}</div><small>Ohne Tag ist der Plan jederzeit dran.</small></div>}
         <div className="field">Für wen?
           {data.teams.length > 0 && <><div className="chips" role="group" aria-label="Gruppen">{data.teams.map((t) => <button key={t.id} aria-pressed={plan.teams.includes(t.id)} onClick={() => setTeam(t)}>{t.name}</button>)}</div>
             <small>Wer später in eine gewählte Gruppe kommt, erhält den Plan automatisch.</small></>}

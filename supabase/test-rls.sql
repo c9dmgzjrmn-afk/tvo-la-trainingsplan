@@ -172,6 +172,10 @@ insert into assignments(plan_id, athlete_id) values ('10000000-0000-0000-0000-00
 select expect(n('2027-01-05 06:00Z') = '' and n('2027-01-06 06:00Z') like '%Reha C', 'ersetzender Plan gilt auch für die Erinnerung');
 insert into sessions(id, athlete_id, plan_title, started_at, entries) values (gen_random_uuid(), :'c', 'x', '2027-01-06 05:30Z', '[]');
 select expect(n('2027-01-06 06:00Z') = '', 'keine Erinnerung, wenn schon trainiert wurde');
+set role authenticated; select login(1, false);
+select save_plan(jsonb_build_object('id', '10000000-0000-0000-0000-000000000008', 'title', 'Daheim', 'days', '[]'::jsonb, 'active', true, 'items', '[]'::jsonb, 'home', true), '[]');
+select expect((select home from plans where title = 'Daheim') and not (select home from plans where title = 'Gruppenplan'), 'Workout für zuhause gekennzeichnet');
+reset role;
 -- Versand
 select secret as sec from push_config \gset
 set role service_role;

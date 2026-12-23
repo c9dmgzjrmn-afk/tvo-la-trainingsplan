@@ -14,7 +14,9 @@ export interface Plan { id: string; title: string; note: string; days: number[];
   /** ersetzt in seinem Zeitraum alle anderen Pläne */
   exclusive: boolean
   /** Trainingsgruppen, für die der Plan gedacht ist. Wer neu dazukommt, erhält ihn automatisch. */
-  teams: string[] }
+  teams: string[]
+  /** Alternative für zuhause, wenn jemand nicht zum Training kommen kann */
+  home: boolean }
 export interface Team { id: string; name: string; members: string[] }
 /** Platz in der Monatswertung, days = Tage mit Training */
 export interface Rank { place: number; name: string; days: number; me: boolean }

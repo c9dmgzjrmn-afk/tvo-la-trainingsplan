@@ -22,6 +22,8 @@ create table if not exists public.team_members (
 );
 -- Für welche Gruppen ein Plan gedacht ist. Wer neu in die Gruppe kommt, erhält ihn automatisch.
 alter table public.plans add column if not exists teams uuid[] not null default '{}';
+-- Alternative für zuhause: steht in der App in einem eigenen Bereich
+alter table public.plans add column if not exists home boolean not null default false;
 
 alter table public.teams enable row level security;
 alter table public.team_members enable row level security;
@@ -62,13 +64,13 @@ language plpgsql security invoker set search_path = public as $$
 declare p uuid := (p_plan ->> 'id')::uuid;
 begin
   if coach_group() is null then raise exception 'Nur für den Trainer'; end if;
-  insert into plans(id, group_id, title, note, days, active, starts, ends, exclusive, items, teams)
+  insert into plans(id, group_id, title, note, days, active, starts, ends, exclusive, items, teams, home)
   values (p, coach_group(), p_plan ->> 'title', coalesce(p_plan ->> 'note', ''),
     array(select jsonb_array_elements_text(p_plan -> 'days')::int), (p_plan ->> 'active')::boolean,
     (p_plan ->> 'starts')::date, (p_plan ->> 'ends')::date, coalesce((p_plan ->> 'exclusive')::boolean, false), p_plan -> 'items',
-    array(select jsonb_array_elements_text(coalesce(p_plan -> 'teams', '[]'))::uuid))
+    array(select jsonb_array_elements_text(coalesce(p_plan -> 'teams', '[]'))::uuid), coalesce((p_plan ->> 'home')::boolean, false))
   on conflict (id) do update set title = excluded.title, note = excluded.note, days = excluded.days,
-    active = excluded.active, starts = excluded.starts, ends = excluded.ends, exclusive = excluded.exclusive, items = excluded.items, teams = excluded.teams;
+    active = excluded.active, starts = excluded.starts, ends = excluded.ends, exclusive = excluded.exclusive, items = excluded.items, teams = excluded.teams, home = excluded.home;
   delete from assignments where plan_id = p;
   insert into assignments(plan_id, athlete_id, weights, starts, ends)
     select p, (x ->> 'athleteId')::uuid, coalesce(x -> 'weights', '{}'), (x ->> 'starts')::date, (x ->> 'ends')::date

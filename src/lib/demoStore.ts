@@ -21,11 +21,11 @@ const HELP: Record<string, { cues: string; videos: string[] }> = {
 }
 const help = (id: string) => HELP[id] ?? { cues: '', videos: [] }
 
-const open = { starts: null, ends: null, exclusive: false, teams: [] as string[] }
+const open = { starts: null, ends: null, exclusive: false, teams: [] as string[], home: false }
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d) }
-const winter = () => ({ starts: inDays(-77), ends: inDays(70), exclusive: false, teams: ['t1', 't2'] })
+const winter = () => ({ starts: inDays(-77), ends: inDays(70), exclusive: false, teams: ['t1', 't2'], home: false })
 const seedRehab = (): { plan: Plan; asg: Assignment } => ({
-  plan: { id: 'p3', title: 'Aufbau nach Verletzung', note: 'Nur schmerzfrei trainieren. Bei Schmerzen abbrechen und melden.', days: [], active: true, starts: inDays(-2), ends: inDays(26), exclusive: true, teams: [], items: [
+  plan: { id: 'p3', title: 'Aufbau nach Verletzung', note: 'Nur schmerzfrei trainieren. Bei Schmerzen abbrechen und melden.', days: [], active: true, starts: inDays(-2), ends: inDays(26), exclusive: true, teams: [], home: false, items: [
     { id: 'k1', exerciseId: 'wade', sets: same(3, 15, 20), rest: 60, note: 'Langsam und kontrolliert' },
     { id: 'k2', exerciseId: 'hip', sets: same(3, 12, 30), rest: 90, note: '' },
     { id: 'k3', exerciseId: 'plank', sets: same(3, 30, null), rest: 60, note: '' }] },
@@ -35,6 +35,14 @@ const seedRehab = (): { plan: Plan; asg: Assignment } => ({
 const demoCoaches = () => [{ id: 'c1', name: 'Trainer 1', me: true, founder: true }, { id: 'c2', name: 'Trainer 2', me: false, founder: false }]
 
 const demoTeams = (): Team[] => [{ id: 't1', name: 'U18+ Mädels', members: ['mia', 'lea', 'emma'] }, { id: 't2', name: 'U18+ Jungs', members: ['ben', 'noah'] }]
+
+/** Workout ohne Geräte als Alternative */
+function addHome(d: Data) {
+  const ex: [string, string, Unit, number][] = [['h1', 'Kniebeugen ohne Gewicht', 'bw', 15], ['h2', 'Hüftbrücke', 'bw', 15], ['h3', 'Liegestütze', 'bw', 10], ['h4', 'Wandsitz', 'sec', 30]]
+  d.exercises.push(...ex.map(([id, name, unit]) => ({ id, name, category: 'Zuhause', unit, bar: false, archived: false, images: [], cues: '', videos: [] })))
+  d.plans.push({ id: 'p4', title: 'Zuhause: Ganzkörper', note: 'Ohne Geräte. Vorher 5 Minuten aufwärmen.', days: [], active: true, ...open, teams: ['t1', 't2'], home: true, items: ex.map(([id, , , n]) => ({ id: `i-${id}`, exerciseId: id, sets: same(3, n, null), rest: 60, note: '' })) })
+  d.assignments.push(...d.athletes.map((a) => ({ planId: 'p4', athleteId: a.id, weights: {}, starts: null, ends: null })))
+}
 
 function seed(): Data {
   const exercises: Exercise[] = EX.map(([id, name, category, unit, bar]) => ({ id, name, category, unit, bar: bar !== null, archived: false, images: [], ...help(id) }))
@@ -82,7 +90,9 @@ function seed(): Data {
       sessions.push(s)
     })
   })
-  return { role: 'coach', me: null, group: { id: 'g', name: 'Leistungsgruppe U18' }, coaches: demoCoaches(), teams: demoTeams(), athletes, exercises, plans: [...plans, rehab.plan], assignments: [...assignments, rehab.asg], sessions }
+  const d: Data = { role: 'coach', me: null, group: { id: 'g', name: 'Leistungsgruppe U18' }, coaches: demoCoaches(), teams: demoTeams(), athletes, exercises, plans: [...plans, rehab.plan], assignments: [...assignments, rehab.asg], sessions }
+  addHome(d)
+  return d
 }
 
 let db: Data
@@ -90,7 +100,8 @@ try { db = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? seed() } catch { d
 // ältere gespeicherte Demo-Stände ergänzen
 db.exercises = db.exercises.map((e) => ({ ...help(e.id), ...e, images: e.images ?? [] }))
 db.teams ??= demoTeams().map((t) => ({ ...t, members: t.members.filter((m) => db.athletes.some((a) => a.id === m)) }))
-db.plans = db.plans.map((p) => ({ ...p, teams: p.teams ?? [] }))
+db.plans = db.plans.map((p) => ({ ...p, teams: p.teams ?? [], home: p.home ?? false }))
+if (!db.plans.some((p) => p.id === 'p4')) addHome(db)
 db.coaches ??= demoCoaches()
 if (db.plans.some((p) => p.starts === undefined)) {
   db.plans = db.plans.map((p) => ({ ...p, ...(p.id === 'p1' ? winter() : open) }))

@@ -19,7 +19,7 @@ export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: s
   const doneToday = (p: Plan) => data.sessions.some((s) => s.planId === p.id && s.finishedAt && daysAgo(s.startedAt) === 0)
   const today = weekday()
   const mine = athletePlans(data.plans, data.assignments, data.me ?? '')
-  const now = mine.filter((x) => x.state === 'now').map((x) => x.plan), soon = mine.filter((x) => x.state === 'later')
+  const current = mine.filter((x) => x.state === 'now').map((x) => x.plan), now = current.filter((p) => !p.home), home = current.filter((p) => p.home), soon = mine.filter((x) => x.state === 'later')
   const replaced = mine.some((x) => x.state === 'replaced')
   const due = now.filter((p) => p.days.includes(today) || !p.days.length), later = now.filter((p) => !due.includes(p))
   const weeks = streak(data.sessions)
@@ -31,7 +31,7 @@ export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: s
     const asg = data.assignments.find((a) => a.planId === p.id), until = mine.find((x) => x.plan === p)?.period.until ?? null
     return (
       <article key={p.id} className="plan">
-        <div className="plan-main"><h2>{p.title}</h2><p>{doneToday(p) ? 'Heute schon erledigt' : daysText(p.days)}{until ? `, ${periodText({ from: null, until })}` : ''}</p>
+        <div className="plan-main"><h2>{p.title}</h2><p>{doneToday(p) ? 'Heute schon erledigt' : p.home ? 'Ohne Geräte' : daysText(p.days)}{until ? `, ${periodText({ from: null, until })}` : ''}</p>
           {p.note && <p className="note">{p.note}</p>}
           <ul>{p.items.map((it) => { const e = data.exercises.find((x) => x.id === it.exerciseId); return e && <li key={it.id}><span>{e.name}<HowTo exercise={e} /></span><span>{setsText(personalSets(it, asg), e.unit)}</span></li> })}</ul></div>
         {!open && <button className={`btn wide ${due.includes(p) && !doneToday(p) ? 'primary' : ''}`} onClick={() => start(p)}>{doneToday(p) ? 'Noch einmal starten' : 'Training starten'}</button>}
@@ -47,9 +47,11 @@ export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: s
       <div className="body">
         {open && <article className="plan resume"><div className="plan-main"><h2>{open.planTitle}</h2><p>Begonnen {when(open.startedAt)}, {open.entries.flatMap((e) => e.sets).filter((x) => x.done).length} von {open.entries.flatMap((e) => e.sets).length} Sätzen eingetragen</p></div><button className="btn primary wide" onClick={() => openWorkout(open.id)}>Weiter trainieren</button></article>}
         {due.length > 0 && <><div className="title"><h2>Heute</h2></div>{due.map(card)}</>}
+        {home.length > 0 && <><div className="title"><h2>Zuhause trainieren</h2></div><p className="hint">Du kannst nicht zum Training kommen? Dann mach stattdessen eins davon. Es zählt genauso.</p>
+          <div className="list">{home.map((p) => <details key={p.id} className="home"><summary><span className="grow">{p.title.replace(/^Zuhause: /, '')}<small>{p.items.length} {p.items.length === 1 ? 'Übung' : 'Übungen'}{doneToday(p) ? ', heute schon erledigt' : ''}</small></span></summary>{card(p)}</details>)}</div></>}
         {later.length > 0 && <><div className="title"><h2>An anderen Tagen</h2></div>{later.map(card)}</>}
         {replaced && <p className="hint">Deine anderen Pläne machen in dieser Zeit Pause.</p>}
-        {!now.length && <p className="empty">{soon.length ? 'Gerade gilt kein Plan für dich.' : 'Dein Trainer hat dir noch keinen Plan zugeteilt.'}</p>}
+        {!current.length && <p className="empty">{soon.length ? 'Gerade gilt kein Plan für dich.' : 'Dein Trainer hat dir noch keinen Plan zugeteilt.'}</p>}
         <Notify onOpen={openSettings} />
         {soon.length > 0 && <><div className="title"><h2>Kommt später</h2></div><div className="list">{soon.map((x) => <div key={x.plan.id} className="row"><span className="grow"><b>{x.plan.title}</b><small>{periodText(x.period)}</small></span></div>)}</div></>}
         <Ranking />
