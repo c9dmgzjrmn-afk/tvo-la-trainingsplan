@@ -154,7 +154,7 @@ export const store: Store = {
   ranking: async (month) => {
     const all = db.athletes.map((a) => ({ name: a.name, me: a.id === db.me, days: new Set(db.sessions.filter((s) => s.athleteId === a.id && s.finishedAt && s.entries.some((e) => e.sets.some((x) => x.done)))
       .map((s) => isoDay(new Date(s.startedAt))).filter((d) => d.slice(0, 7) === month.slice(0, 7))).size }))
-    return all.map((a) => ({ ...a, place: 1 + all.filter((b) => b.days > a.days).length })).filter((a) => db.role === 'coach' || a.me || (a.place <= 3 && a.days > 0)).sort((a, b) => a.place - b.place || a.name.localeCompare(b.name))
+    return all.map((a) => ({ ...a, place: 1 + all.filter((b) => b.days > a.days).length })).sort((a, b) => a.place - b.place || a.name.localeCompare(b.name))
   },
   testReminder: async () => { throw new Error('In der Demo kommen keine Mitteilungen.') },
   renameAthlete: (id, name) => commit(() => { db.athletes = db.athletes.map((a) => (a.id === id ? { ...a, name } : a)) }),

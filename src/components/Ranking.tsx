@@ -30,7 +30,7 @@ export function Ranking() {
           <span className="grow"><b>{r.name}{r.me ? ' (du)' : ''}</b>{last && r.place === 1 && <small>Monatssieg</small>}</span>
           {r.place === 1 && r.days > 0 && <Icon name="star" />}<span>{r.days} {r.days === 1 ? 'Training' : 'Trainings'}</span></li>))}</ol>
         : <p className="empty">{last ? 'In diesem Monat hat noch niemand mit der App trainiert.' : 'Diesen Monat hat noch niemand trainiert. Wer macht den Anfang?'}</p>}
-      <p className="hint">Höchstens ein Training pro Tag zählt.{data.role === 'coach' ? ' Athleten sehen nur die ersten drei Plätze und sich selbst.' : ''}</p>
+      <p className="hint">Höchstens ein Training pro Tag zählt.</p>
     </section>
   )
 }

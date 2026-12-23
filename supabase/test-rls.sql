@@ -209,7 +209,7 @@ select login(4, false);
 select expect((select count(*) from month_ranking('2027-01-01')) = 0 and fails($$select * from month_counts(gen_random_uuid(), '2027-01-01')$$), 'Fremder sieht keine Wertung');
 select login(2, true); select claim_athlete(:'cc'); select set_reminder('https://fcm.googleapis.com/fcm/send/c', 'p', 'a', '07:00', false);
 select login(3, true); select claim_athlete(:'cd'); select set_reminder('https://web.push.apple.com/d', 'p', 'a', null, false);
-select expect((select string_agg(name || me, ',' order by place) from month_ranking('2027-01-01')) = 'Cfalse,Dtrue', 'Athlet sieht Spitze und sich selbst, nicht die ohne Training');
+select expect((select string_agg(name || me, ',' order by place) from month_ranking('2027-01-01')) = 'Cfalse,Dtrue,Bfalse' and (select count(*) from athletes) = 1, 'Athlet sieht die ganze Wertung, sonst weiter nur sich selbst');
 reset role;
 create function public.w(t timestamptz) returns text language sql as $$ select coalesce(string_agg(right(endpoint, 1) || ' ' || title || ' ' || body, '|' order by right(endpoint, 1)), '') from due_news(t) $$;
 select expect(w('2027-02-01 07:59Z') = '' and w('2027-02-01 20:00Z') = '' and w('2027-01-31 12:00Z') not like '%Januar%', 'Sieger nur am Monatsersten ab 9 Uhr');

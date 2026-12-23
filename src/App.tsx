@@ -147,7 +147,7 @@ function Settings({ back, onSignedOut }: { back: () => void; onSignedOut: () => 
   return (
     <><Head title="Einstellungen" back={back} />
       <div className="body">
-        <p>{data.role === 'coach' ? `Du bist Trainer der Gruppe ${data.group.name}.` : `Du trainierst in der Gruppe ${data.group.name}. Dein Trainer sieht deine Trainings, die anderen Athleten sehen sie nicht.`}</p>
+        <p>{data.role === 'coach' ? `Du bist Trainer der Gruppe ${data.group.name}.` : `Du trainierst in der Gruppe ${data.group.name}. Dein Trainer sieht deine Trainings, die anderen Athleten sehen nur in der Monatswertung, wie oft du trainiert hast.`}</p>
         {data.role === 'coach' && data.coaches.length > 0 && <Coaches />}
         <ReminderSettings />
         <p>{pending ? `${pending} ${pending === 1 ? 'Training wartet' : 'Trainings warten'} auf Internet und wird dann übertragen.` : 'Alles ist übertragen.'}</p>

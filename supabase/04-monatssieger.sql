@@ -25,11 +25,10 @@ language sql stable security definer set search_path = public as $$
   select id, user_id, name, days, rank() over (order by days desc)::int from c
 $$;
 
--- Trainer sehen alle. Athleten sehen nur die ersten drei Plätze und sich selbst, keine Gewichte oder Ergebnisse.
+-- Trainer und Athleten sehen die ganze Liste: nur Name und Zahl der Trainings, keine Gewichte oder Ergebnisse.
 create or replace function public.month_ranking(p_month date) returns table (place int, name text, days int, me boolean)
 language sql stable security definer set search_path = public as $$
   select c.place, c.name, c.days, coalesce(c.user_id = auth.uid(), false) from month_counts(coalesce(coach_group(), my_group()), p_month) c
-  where coach_group() is not null or (c.place <= 3 and c.days > 0) or c.user_id = auth.uid()
   order by c.place, c.name
 $$;
 
