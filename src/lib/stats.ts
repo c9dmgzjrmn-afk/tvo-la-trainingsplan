@@ -71,17 +71,19 @@ export function trainedExercises(sessions: Session[]): { id: string; name: strin
   return [...m.values()].sort((a, b) => b.count - a.count)
 }
 
-export function startSession(id: string, plan: Plan, a: Assignment | undefined, exercises: Exercise[], athleteId: string): Session {
+/** Ohne SOLL-Gewicht startet jeder Satz mit dem Gewicht vom letzten Mal */
+export function startSession(id: string, plan: Plan, a: Assignment | undefined, exercises: Exercise[], athleteId: string, sessions: Session[] = []): Session {
   return {
     id, athleteId, planId: plan.id, planTitle: plan.title, startedAt: new Date().toISOString(), finishedAt: null, rpe: null, note: '',
     entries: plan.items.flatMap((it) => {
       const ex = exercises.find((e) => e.id === it.exerciseId)
       if (!ex) return []
+      const last = lastSets(sessions, ex.id)
       return [{
         itemId: it.id, exerciseId: ex.id, name: ex.name, unit: ex.unit, bar: ex.bar, rest: it.rest, note: it.note,
         sets: it.sets.map((s, i) => {
           const w = ex.unit === 'kg' ? (a?.weights[it.id]?.[i] ?? s.weight) : null
-          return { targetReps: s.reps, targetWeight: w, reps: s.reps, weight: w, done: false }
+          return { targetReps: s.reps, targetWeight: w, reps: s.reps, weight: w ?? (ex.unit === 'kg' ? (last?.[i] ?? last?.at(-1))?.weight ?? null : null), done: false }
         }),
       }]
     }),

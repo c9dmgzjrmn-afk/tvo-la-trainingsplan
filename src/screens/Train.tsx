@@ -20,7 +20,7 @@ export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: s
   const replaced = mine.some((x) => x.state === 'replaced')
   const due = now.filter((p) => p.days.includes(today) || !p.days.length), later = now.filter((p) => !due.includes(p))
   const start = (p: Plan) => {
-    const s = startSession(uid(), p, data.assignments.find((a) => a.planId === p.id), data.exercises, data.me!)
+    const s = startSession(uid(), p, data.assignments.find((a) => a.planId === p.id), data.exercises, data.me!, data.sessions)
     putSession(s); openWorkout(s.id)
   }
   const card = (p: Plan) => {
@@ -71,7 +71,11 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
     put({ ...s, entries: s.entries.map((e, i) => (i === ei ? { ...e, sets: e.sets.map((x, k) => (k === si ? { ...x, ...c } : x)) } : e)) })
   const complete = (ei: number, si: number) => {
     const fresh = !s.entries[ei].sets[si].done
-    edit(ei, si, { done: true }); setSel(null)
+    // Frei gewähltes Gewicht gleich für die nächsten Sätze übernehmen
+    const w = s.entries[ei].sets[si].weight
+    put({ ...s, entries: s.entries.map((e, i) => (i !== ei ? e : { ...e, sets: e.sets.map((x, k) =>
+      k === si ? { ...x, done: true } : k > si && !x.done && x.targetWeight === null ? { ...x, weight: w } : x) })) })
+    setSel(null)
     const rest = s.entries[ei].rest
     if (fresh && rest && done + 1 < all.length) setRestEnd(Date.now() + rest * 1000)
   }
@@ -94,7 +98,7 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
                 if (!here || cur![1] !== si) return (
                   <button key={si} className={`set ${x.done ? 'done' : ''}`} onClick={() => setSel([ei, si])}>
                     <span>Satz {si + 1}</span><span className="grow">{x.done ? <b>{setText(x.reps, x.weight, e.unit)}</b> : target}</span>
-                    {x.done && (x.reps !== x.targetReps || x.weight !== x.targetWeight) && <small>SOLL {target}</small>}
+                    {x.done && (x.reps !== x.targetReps || (x.targetWeight !== null && x.weight !== x.targetWeight)) && <small>SOLL {target}</small>}
                     <span className="tick">{x.done && <><Icon name="check" /><span className="sr">erledigt</span></>}</span>
                   </button>
                 )
@@ -102,6 +106,7 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
                   <div key={si} className="now" ref={now}>
                     <div className="soll"><span>Satz {si + 1} von {e.sets.length}</span><strong>SOLL {target}</strong></div>
                     {e.unit === 'kg' && e.bar && (x.weight ?? 0) > 0 && <Barbell weight={x.weight!} bar={e.bar} />}
+                    {e.unit === 'kg' && x.targetWeight === null && <p className="hint">Kein Gewicht vorgegeben. Trag ein, was du nimmst.</p>}
                     {e.unit === 'kg' && <Stepper label="Gewicht" unit="kg" step={2.5} value={x.weight ?? 0} onChange={(weight) => edit(ei, si, { weight })} />}
                     <Stepper label={e.unit === 'sec' ? 'Zeit' : 'Wiederholungen'} unit={e.unit === 'sec' ? 'Sek.' : 'Wdh.'} step={e.unit === 'sec' ? 5 : 1} integer value={x.reps} onChange={(reps) => edit(ei, si, { reps })} />
                     <button className="btn go wide" onClick={() => complete(ei, si)}><Icon name="check" />{x.done ? 'Übernehmen' : 'Satz fertig'}</button>

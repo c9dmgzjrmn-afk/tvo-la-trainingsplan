@@ -27,7 +27,7 @@ export const minutes = (a: string, b: string) => Math.max(1, Math.round((Date.pa
 export const repUnit = (u: Unit) => (u === 'sec' ? 'Sek.' : 'Wdh.')
 export function setText(reps: number, weight: number | null, unit: Unit): string {
   if (unit === 'sec') return `${num(reps)} Sek.`
-  if (unit === 'bw' || weight === null) return `${num(reps)} Wdh.`
+  if (unit === 'bw' || !weight) return `${num(reps)} Wdh.`
   return `${num(reps)} × ${num(weight)} kg`
 }
 export const isUniform = (sets: SetSpec[]) => sets.every((s) => s.reps === sets[0].reps && s.weight === sets[0].weight)
@@ -35,7 +35,7 @@ export function setsText(sets: SetSpec[], unit: Unit): string {
   if (!sets.length) return ''
   if (isUniform(sets)) {
     const s = sets[0]
-    if (unit === 'kg' && s.weight !== null) return `${sets.length} × ${num(s.reps)} mit ${num(s.weight)} kg`
+    if (unit === 'kg' && s.weight) return `${sets.length} × ${num(s.reps)} mit ${num(s.weight)} kg`
     return `${sets.length} × ${num(s.reps)} ${repUnit(unit)}`
   }
   if (unit === 'kg') return sets.map((s) => (s.weight === null ? num(s.reps) : `${num(s.reps)}×${num(s.weight)}`)).join(', ') + ' kg'

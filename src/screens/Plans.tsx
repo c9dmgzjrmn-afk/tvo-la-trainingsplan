@@ -11,7 +11,9 @@ export const daysText = (d: number[]) => (d.length ? [...d].sort().map((n) => DA
 
 export function PlansScreen({ open }: { open: (id: string | null, copyOf?: string) => void }) {
   const { data } = useApp()
-  const plans = [...data.plans].sort((a, b) => Number(b.active) - Number(a.active))
+  // Laufende und kommende zuerst, beendete und pausierte ans Ende
+  const rank = (p: Plan) => (!p.active ? 2 : phase(period(p)) === 'past' ? 1 : 0)
+  const plans = [...data.plans].sort((a, b) => rank(a) - rank(b))
   return (
     <>
       <Head title="Trainingspläne" action={<button className="btn small on-head-btn" onClick={() => open(null)}><Icon name="plus" />Plan</button>} />
@@ -96,6 +98,7 @@ export function PlanEditor({ id, copyOf, forAthlete, back }: { id: string | null
         <label className="field">Name<input id="plan-title" maxLength={60} placeholder="z. B. Maximalkraft Beine" value={plan.title} onChange={(e) => setPlan({ title: e.target.value })} /></label>
         <div className="field">Trainingstage<div className="days">{DAYS.map((t, i) => <button key={t} aria-pressed={plan.days.includes(i + 1)} onClick={() => setPlan({ days: plan.days.includes(i + 1) ? plan.days.filter((x) => x !== i + 1) : [...plan.days, i + 1] })}>{t}</button>)}</div><small>Ohne Tag ist der Plan jederzeit dran.</small></div>
         <div className="field">Für wen?<div className="chips">
+          {data.athletes.length > 1 && <button aria-pressed={people.length === data.athletes.length} onClick={() => change({ assigned: people.length === data.athletes.length ? [] : data.athletes.map((a) => a.id) })}>Alle</button>}
           {data.athletes.map((a) => <button key={a.id} aria-pressed={d.assigned.includes(a.id)} onClick={() => change({ assigned: d.assigned.includes(a.id) ? d.assigned.filter((x) => x !== a.id) : [...d.assigned, a.id] })}>{a.name}</button>)}
           {!data.athletes.length && <small>Du hast noch keine Athleten angelegt.</small>}</div></div>
 
