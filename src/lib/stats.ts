@@ -146,3 +146,20 @@ export function streak(sessions: Session[], now = new Date()): number {
   while (weeks.has(w.getTime())) { n++; w.setDate(w.getDate() - 7) }
   return n
 }
+
+/** Ab dieser Anstrengung gibt es keinen Vorschlag für mehr Gewicht */
+export const HARD = 8
+/** Alle Sätze geschafft und nicht zu anstrengend: dann darf es beim nächsten Mal mehr sein */
+export function readyForMore(s: Session): boolean {
+  const c = compliance(s)
+  return s.rpe !== null && s.rpe < HARD && c.total > 0 && c.met === c.total
+}
+/** 10 % mehr, aufgerundet auf volle Kilo. Ganzzahlig gerechnet, damit 50 kg genau 55 kg ergeben. */
+export const stepUp = (weight: number) => Math.ceil(Math.round(weight * 110) / 100)
+/** Vorschlag je Satz nach dem letzten Training mit dieser Übung. sessions gehören zu einem Athleten. */
+export function suggest(sessions: Session[], exerciseId: string, exclude?: string): number[] | null {
+  const last = sessions.filter((s) => s.id !== exclude && s.finishedAt && doneSets(s, exerciseId).length).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+  if (!last || !readyForMore(last) || last.entries.some((e) => e.exerciseId === exerciseId && e.unit !== 'kg')) return null
+  const w = doneSets(last, exerciseId).map((x) => (x.weight ? stepUp(x.weight) : 0))
+  return w.some((x) => x > 0) ? w : null
+}

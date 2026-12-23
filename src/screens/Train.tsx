@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import type { Plan, Session, SetResult } from '../types'
 import { useApp } from '../lib/context'
 import { daysAgo, num, setText, setsText, uid, weekday, when } from '../lib/format'
-import { beaten, lastSets, personalSets, records, setsBefore, startSession, streak } from '../lib/stats'
+import { beaten, compliance, HARD, lastSets, personalSets, records, setsBefore, startSession, streak, suggest } from '../lib/stats'
 import { HowTo } from '../components/HowTo'
+import { Ranking } from '../components/Ranking'
 import { Barbell } from '../components/Barbell'
 import { Confirm, Head, Icon, Sheet, Stepper } from '../components/ui'
 import { athletePlans, periodText } from '../lib/period'
 import { daysText } from './Plans'
+
+const ASKED = 'kraftraum-mitteilungen-gefragt'
 
 export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: string) => void; openSettings: () => void }) {
   const { data, putSession } = useApp()
@@ -47,10 +50,26 @@ export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: s
         {later.length > 0 && <><div className="title"><h2>An anderen Tagen</h2></div>{later.map(card)}</>}
         {replaced && <p className="hint">Deine anderen Pläne machen in dieser Zeit Pause.</p>}
         {!now.length && <p className="empty">{soon.length ? 'Gerade gilt kein Plan für dich.' : 'Dein Trainer hat dir noch keinen Plan zugeteilt.'}</p>}
+        <Notify onOpen={openSettings} />
         {soon.length > 0 && <><div className="title"><h2>Kommt später</h2></div><div className="list">{soon.map((x) => <div key={x.plan.id} className="row"><span className="grow"><b>{x.plan.title}</b><small>{periodText(x.period)}</small></span></div>)}</div></>}
+        <Ranking />
       </div>
     </>
   )
+}
+
+/** Einmaliger Hinweis auf die Mitteilungen, bis er weggetippt oder befolgt wurde */
+function Notify({ onOpen }: { onOpen: () => void }) {
+  const { store } = useApp()
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    if (localStorage.getItem(ASKED)) return
+    let on = true
+    store.reminder().then((r) => { if (on) setShow(!r.value && (r.can === 'yes' || r.can === 'install')) }, () => {})
+    return () => { on = false }
+  }, [store])
+  const hide = () => { localStorage.setItem(ASKED, '1'); setShow(false) }
+  return show && <div className="more"><p><b>Mitteilungen aufs Handy</b>Erinnerung am Trainingstag und wer Monatssieger ist.</p><button className="btn small" onClick={() => { hide(); onOpen() }}>Einstellen</button><button className="btn small" onClick={hide}>Nein, danke</button></div>
 }
 
 export function WorkoutScreen({ session, back }: { session: Session; back: () => void }) {
@@ -79,7 +98,9 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
       k === si ? { ...x, done: true } : k > si && !x.done && x.targetWeight === null ? { ...x, weight: w } : x) })) })
     setSel(null)
     const e = s.entries[ei], x = e.sets[si]
-    const old = fresh && beaten(x, [...setsBefore(data.sessions, s, e.exerciseId), ...s.entries.filter((o) => o.exerciseId === e.exerciseId).flatMap((o) => o.sets).filter((o) => o !== x)], e.unit)
+    const past = setsBefore(data.sessions, s, e.exerciseId)
+    // Beim ersten Training mit einer Übung gibt es noch nichts zu schlagen
+    const old = fresh && past.length > 0 && beaten(x, [...past, ...s.entries.filter((o) => o.exerciseId === e.exerciseId).flatMap((o) => o.sets).filter((o) => o !== x)], e.unit)
     if (old) celebrate('Neue Bestleistung!', `${e.name}: ${setText(x.reps, x.weight, e.unit)}, vorher ${setText(old.reps, old.weight, e.unit)}`)
     const rest = s.entries[ei].rest
     if (fresh && rest && done + 1 < all.length) setRestEnd(Date.now() + rest * 1000)
@@ -93,11 +114,17 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
       <div className="body workout">
         {s.entries.map((e, ei) => {
           const here = cur?.[0] === ei, before = lastSets(data.sessions, e.exerciseId, s.id)
+          const more = e.unit === 'kg' ? suggest(data.sessions, e.exerciseId, s.id) : null, moreAt = (i: number) => more?.[i] ?? more?.at(-1) ?? 0
+          // Nur anbieten, solange ein offener Satz darunter liegt
+          const offer = here && more && e.sets.some((x, i) => !x.done && (x.weight ?? 0) < moreAt(i))
+          const takeMore = () => put({ ...s, entries: s.entries.map((o, i) => (i !== ei ? o : { ...o, sets: o.sets.map((x, k) => (x.done ? x : { ...x, weight: Math.max(x.weight ?? 0, moreAt(k)) })) })) })
+          const open = e.sets.flatMap((x, i) => (x.done ? [] : [moreAt(i)])), lo = Math.min(...open), hi = Math.max(...open)
           return (
             <section key={e.itemId} className={`ex ${here ? 'here' : ''}`}>
               <div className="ex-head"><h2>{e.name}</h2><HowTo exercise={data.exercises.find((x) => x.id === e.exerciseId)} /></div>
               {e.note && <p className="note">{e.note}</p>}
               {here && before && <p className="hint">Letztes Mal: {setsText(before, e.unit)}</p>}
+              {offer && <div className="more"><p><b>Vorschlag: {lo === hi ? num(lo) : `${num(lo)} bis ${num(hi)}`} kg</b>Letztes Mal hast du alles geschafft. Probier 10 % mehr, wenn du dich fit fühlst.</p><button className="btn small" onClick={takeMore}>Übernehmen</button></div>}
               {e.sets.map((x, si) => {
                 const target = setText(x.targetReps, x.targetWeight, e.unit)
                 if (!here || cur![1] !== si) return (
@@ -154,12 +181,14 @@ function Rest({ end, onStop, onMore }: { end: number; onStop: () => void; onMore
 function FinishSheet({ s, open, onClose, onDone }: { s: Session; open: number; onClose: () => void; onDone: (x: { rpe: number | null; note: string }) => void }) {
   const [rpe, setRpe] = useState<number | null>(s.rpe)
   const [note, setNote] = useState(s.note)
+  const done = compliance(s)
   const best = records(useApp().data.sessions, s)
   return (
     <Sheet title="Training beenden" onClose={onClose}>
       {best.length > 0 && <p className="best-line"><Icon name="star" />{best.length === 1 ? `Neue Bestleistung: ${best[0].name}` : `${best.length} neue Bestleistungen: ${best.map((b) => b.name).join(', ')}`}</p>}
       {open > 0 && <p>{num(open)} {open === 1 ? 'Satz ist' : 'Sätze sind'} noch offen und {open === 1 ? 'zählt' : 'zählen'} als ausgelassen.</p>}
       <div className="field">Wie anstrengend war es?<div className="rpe">{Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <button key={n} aria-pressed={rpe === n} onClick={() => setRpe(rpe === n ? null : n)}>{n}</button>)}</div><small>1 ist sehr leicht, 10 ist das absolute Maximum.</small></div>
+      {done.total > 0 && done.met === done.total && s.entries.some((e) => e.unit === 'kg') && <p className="hint">{rpe === null ? `Alle Sätze geschafft! Bei weniger als ${HARD} schlägt dir die App nächstes Mal 10 % mehr Gewicht vor.` : rpe < HARD ? 'Alle Sätze geschafft! Nächstes Mal schlägt dir die App 10 % mehr Gewicht vor.' : 'Alle Sätze geschafft! Das war hart, darum bleibt das Gewicht nächstes Mal gleich.'}</p>}
       <label className="field">Notiz für den Trainer<textarea id="finish-note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <button className="btn primary wide" onClick={() => onDone({ rpe, note: note.trim() })}>Speichern und beenden</button>
     </Sheet>

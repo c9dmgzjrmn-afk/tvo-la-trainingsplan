@@ -2,7 +2,7 @@
 self.addEventListener('push', (event) => {
   let d = {}
   try { d = event.data.json() } catch { /* ohne Inhalt: Standardtext */ }
-  event.waitUntil(self.registration.showNotification(d.title || 'Heute ist Krafttraining', { body: d.body || '', icon: 'icon-192.png', tag: 'erinnerung', lang: 'de' }))
+  event.waitUntil(self.registration.showNotification(d.title || 'Heute ist Krafttraining', { body: d.body || '', icon: 'icon-192.png', tag: d.title || 'erinnerung', lang: 'de' }))
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

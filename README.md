@@ -21,6 +21,8 @@ Das erzwingt die Datenbank (`supabase/schema.sql`), geprüft mit `supabase/test-
 4. Trainer registriert sich zuerst und gründet die Gruppe. Danach kann niemand sonst eine Gruppe gründen. Weitere Trainer lädt er in den Einstellungen per Code ein.
 5. Für Trainingsgruppen, Bilder und Erinnerungen: Edge Function `erinnerung` mit dem Inhalt von `supabase/functions/erinnerung/index.ts` anlegen und dort "Verify JWT" ausschalten. Danach `supabase/03-gruppen-bilder-erinnerung.sql` ausführen (bei einem anderen Projekt vorher die Adresse in `push_config` anpassen).
 
+6. Für die Monatswertung `supabase/04-monatssieger.sql` ausführen.
+
 ## Erinnerungen
 Die Datenbank prüft alle fünf Minuten (pg_cron), wer an einem Trainingstag erinnert werden will, und ruft dann die Edge Function auf. Diese verschickt Web-Push-Nachrichten. Die Schlüssel entstehen beim ersten Aufruf von selbst. Auf dem iPhone klappt das nur, wenn die App auf dem Home-Bildschirm liegt.
 

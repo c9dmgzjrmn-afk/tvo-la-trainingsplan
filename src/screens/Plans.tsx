@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { Assignment, Exercise, Plan, PlanItem, SetSpec, Team } from '../types'
 import { useApp } from '../lib/context'
-import { DAYS, isUniform, repUnit, setText, setsText, uid } from '../lib/format'
-import { lastSets } from '../lib/stats'
+import { DAYS, isUniform, num, repUnit, setText, setsText, uid } from '../lib/format'
+import { lastSets, suggest } from '../lib/stats'
 import { period, periodText, phase } from '../lib/period'
 import { Confirm, Head, Icon, NumInput, Sheet } from '../components/ui'
 import { ExerciseForm } from './Exercises'
@@ -190,10 +190,10 @@ function ItemCard({ it, draft, first, last, onItem, onMove, onRemove, onWeight }
         <summary>Eigenes Gewicht je Athlet{own ? ` (${own})` : ''}</summary>
         <p className="hint">Leer lassen heißt: Gewicht von oben.</p>
         {people.map((a) => {
-          const w = draft.weights[a.id]?.[it.id] ?? [], last = lastSets(data.sessions.filter((s) => s.athleteId === a.id), ex.id)
+          const w = draft.weights[a.id]?.[it.id] ?? [], mine = data.sessions.filter((s) => s.athleteId === a.id), last = lastSets(mine, ex.id), more = suggest(mine, ex.id)
           const top = last?.reduce((b, s) => ((s.weight ?? 0) > (b.weight ?? 0) ? s : b))
           return (
-            <div key={a.id} className="person"><span className="grow"><b>{a.name}</b>{top && <small>zuletzt {setText(top.reps, top.weight, 'kg')}</small>}</span>
+            <div key={a.id} className="person"><span className="grow"><b>{a.name}</b>{top && <small>zuletzt {setText(top.reps, top.weight, 'kg')}{more ? `, Vorschlag ${num(Math.max(...more))} kg` : ''}</small>}</span>
               <span className="ws">{(split ? it.sets : [s0]).map((s, i) => <NumInput key={i} label={`${a.name} ${split ? `Satz ${i + 1} ` : ''}kg`} placeholder={s.weight === null ? 'frei' : String(s.weight).replace('.', ',')} value={w[i] ?? null}
                 onChange={(n) => onWeight(a.id, it.sets.map((_, k) => (split ? (k === i ? n : w[k] ?? null) : n)))} />)}</span></div>
           )

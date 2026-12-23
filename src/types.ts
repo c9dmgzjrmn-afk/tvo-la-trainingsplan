@@ -16,8 +16,10 @@ export interface Plan { id: string; title: string; note: string; days: number[];
   /** Trainingsgruppen, für die der Plan gedacht ist. Wer neu dazukommt, erhält ihn automatisch. */
   teams: string[] }
 export interface Team { id: string; name: string; members: string[] }
-/** Erinnerung am Trainingstag, Uhrzeit als HH:MM */
-export interface Reminder { time: string; dayBefore: boolean }
+/** Platz in der Monatswertung, days = Tage mit Training */
+export interface Rank { place: number; name: string; days: number; me: boolean }
+/** Mitteilungen auf diesem Handy. time: Erinnerung am Trainingstag als HH:MM, null = nur Monatssieger */
+export interface Reminder { time: string | null; dayBefore: boolean }
 /** install: iPhone, App liegt noch nicht auf dem Home-Bildschirm. setup: Server fehlt noch */
 export interface ReminderState { can: 'yes' | 'install' | 'no' | 'setup'; value: Reminder | null }
 /** weights: Übung im Plan -> eigenes Gewicht je Satz, null = Gewicht aus dem Plan */
@@ -71,6 +73,8 @@ export interface Store {
   reminder(): Promise<ReminderState>
   setReminder(r: Reminder | null): Promise<void>
   testReminder(): Promise<void>
+  /** Monat als JJJJ-MM-01. null = Datenbank kennt die Wertung noch nicht */
+  ranking(month: string): Promise<Rank[] | null>
   savePlan(p: Plan, a: Assignment[]): Promise<void>
   deletePlan(id: string): Promise<void>
   saveSession(s: Session): Promise<void>

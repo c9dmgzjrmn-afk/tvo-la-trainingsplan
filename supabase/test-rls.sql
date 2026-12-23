@@ -190,3 +190,36 @@ select expect((select count(*) from jsonb_array_elements(claim_reminders(:'sec')
 select forget_push(:'sec', array['https://web.push.apple.com/d']);
 reset role;
 select expect((select count(*) from push_subs) = 1 and (select count(*) from net.calls) = 3, 'abgemeldete Geräte werden vergessen');
+
+-- Monatswertung (zweimal einspielen muss gehen)
+\ir 04-monatssieger.sql
+\ir 04-monatssieger.sql
+delete from sessions; delete from push_subs;
+create function public.tr(a uuid, t timestamptz, fertig boolean default true, satz text default 'true') returns void language sql as $$
+  insert into sessions(id, athlete_id, plan_title, started_at, finished_at, entries) values (gen_random_uuid(), a, 'x', t, case when fertig then t end, ('[{"sets":[{"done":' || satz || '}]}]')::jsonb) $$;
+select tr(:'c', '2026-12-31 23:30Z'); -- in Berlin schon Januar
+select tr(:'c', '2027-01-05 16:00Z'), tr(:'c', '2027-01-05 18:00Z'), tr(:'c', '2027-01-06 16:00Z', false), tr(:'c', '2027-01-07 16:00Z', true, 'false');
+select tr(:'d', '2027-01-08 16:00Z');
+set role authenticated;
+select login(1, false);
+select expect((select string_agg(place || ' ' || name || ' ' || days, ',' order by place, name) from month_ranking('2027-01-15')) = '1 C 2,2 D 1,3 B 0', 'zählt Trainingstage, nur beendete mit erledigtem Satz, Berliner Zeit');
+select expect((select count(*) from month_ranking('2026-12-01') where days > 0) = 0, 'Vormonat bleibt getrennt');
+select set_reminder('https://fcm.googleapis.com/fcm/send/t', 'p', 'a', null, false);
+select login(4, false);
+select expect((select count(*) from month_ranking('2027-01-01')) = 0 and fails($$select * from month_counts(gen_random_uuid(), '2027-01-01')$$), 'Fremder sieht keine Wertung');
+select login(2, true); select claim_athlete(:'cc'); select set_reminder('https://fcm.googleapis.com/fcm/send/c', 'p', 'a', '07:00', false);
+select login(3, true); select claim_athlete(:'cd'); select set_reminder('https://web.push.apple.com/d', 'p', 'a', null, false);
+select expect((select string_agg(name || me, ',' order by place) from month_ranking('2027-01-01')) = 'Cfalse,Dtrue', 'Athlet sieht Spitze und sich selbst, nicht die ohne Training');
+reset role;
+create function public.w(t timestamptz) returns text language sql as $$ select coalesce(string_agg(right(endpoint, 1) || ' ' || title || ' ' || body, '|' order by right(endpoint, 1)), '') from due_news(t) $$;
+select expect(w('2027-02-01 07:59Z') = '' and w('2027-02-01 20:00Z') = '' and w('2027-01-31 12:00Z') not like '%Januar%', 'Sieger nur am Monatsersten ab 9 Uhr');
+select expect(w('2027-02-01 08:00Z') = 'c Monatssieg im Januar Du warst am häufigsten trainieren: 2 Trainings. Glückwunsch!|d Monatssieg im Januar C war am häufigsten trainieren: 2 Trainings. Glückwunsch!|t Monatssieg im Januar C war am häufigsten trainieren: 2 Trainings. Glückwunsch!', 'Sieger geht an alle, auch an Trainer');
+select tr(:'d', '2027-01-09 16:00Z');
+select expect(w('2027-02-01 08:00Z') like '%C und D waren am häufigsten trainieren: je 2 Trainings%', 'Gleichstand nennt alle');
+select expect(w('2027-04-01 08:00Z') = '', 'ohne Training kein Sieger');
+update push_subs set news_sent = '2027-02-01';
+select expect(w('2027-02-01 08:05Z') = '', 'Sieger wird nur einmal gemeldet');
+set role authenticated; select login(1, false); select test_reminder();
+set role service_role;
+select expect((select count(*) from jsonb_array_elements(claim_reminders(:'sec') -> 'due') x where x ->> 'endpoint' like '%/t') = 1, 'Testmitteilung auch für Trainer');
+reset role;

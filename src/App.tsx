@@ -149,7 +149,7 @@ function Settings({ back, onSignedOut }: { back: () => void; onSignedOut: () => 
       <div className="body">
         <p>{data.role === 'coach' ? `Du bist Trainer der Gruppe ${data.group.name}.` : `Du trainierst in der Gruppe ${data.group.name}. Dein Trainer sieht deine Trainings, die anderen Athleten sehen sie nicht.`}</p>
         {data.role === 'coach' && data.coaches.length > 0 && <Coaches />}
-        {data.role === 'athlete' && <ReminderSettings />}
+        <ReminderSettings />
         <p>{pending ? `${pending} ${pending === 1 ? 'Training wartet' : 'Trainings warten'} auf Internet und wird dann übertragen.` : 'Alles ist übertragen.'}</p>
         {DEMO ? <p className="hint">In der Demo gibt es keine Anmeldung.</p> : <button className="btn wide" onClick={() => void out()}>Abmelden</button>}
       </div></>

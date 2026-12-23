@@ -6,6 +6,7 @@ import { athletePlans, periodText } from '../lib/period'
 import { compliance, streak } from '../lib/stats'
 import { Confirm, Head, Icon, Seg, Sheet } from '../components/ui'
 import { Progress } from '../components/Progress'
+import { Ranking } from '../components/Ranking'
 import { SessionRow } from '../components/SessionView'
 
 export const byDate = (a: Session, b: Session) => b.startedAt.localeCompare(a.startedAt)
@@ -54,6 +55,7 @@ export function GroupScreen({ openAthlete, openSession, openSettings }: { openAt
           })}
         </div>
         {sessions.length > 0 && <p className="hint">Balken: Trainings pro Woche, die letzten vier Wochen</p>}
+        <Ranking />
         {sessions.length > 0 && <><div className="title"><h2>Letzte Trainings</h2></div>
           <div className="list">{sessions.slice(0, 8).map((s) => <SessionRow key={s.id} s={s} name={data.athletes.find((a) => a.id === s.athleteId)?.name ?? ''} onClick={() => openSession(s.id)} />)}</div>
           <p className="hint">Prozent: Anteil der Sätze, die das SOLL erreicht haben</p></>}

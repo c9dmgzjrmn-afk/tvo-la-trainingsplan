@@ -1,5 +1,5 @@
 import { createClient, type AuthError, type PostgrestError } from '@supabase/supabase-js'
-import type { Data, Reminder, Session, Store, Team } from '../types'
+import type { Data, Rank, Reminder, Session, Store, Team } from '../types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -20,6 +20,7 @@ const GERMAN: [RegExp, string][] = [
   [/email not confirmed/i, 'Bitte bestätige zuerst den Link in deiner E-Mail.'],
   [/anonymous sign-ins are disabled/i, 'Die Anmeldung mit Code ist noch nicht freigeschaltet. Sag deinem Trainer Bescheid.'],
   [/could not find the (function|table)/i, 'Dafür muss die Datenbank erst ergänzt werden.'],
+  [/null value in column "at"|Nur für Athleten/i, 'Dafür muss die Datenbank erst ergänzt werden.'],
   [/rate limit/i, 'Zu viele Versuche. Bitte warte ein paar Minuten.'],
   [/failed to fetch|network|load failed/i, 'Keine Verbindung. Bitte versuche es mit Internet noch einmal.'],
 ]
@@ -231,6 +232,10 @@ export const store: Store = {
     const { data, error } = await sb.rpc('push_key')
     if (error && !/could not find/i.test(error.message)) ok({ data, error })
     return { can: data ? 'yes' : 'setup', value: null }
+  },
+  ranking: async (month) => {
+    const { data, error } = await sb.rpc('month_ranking', { p_month: month })
+    return error?.code === 'PGRST202' ? null : ok({ data, error }) as Rank[]
   },
   testReminder: async () => { await must(sb.rpc('test_reminder')) },
   saveExercise: async (e, added) => {
