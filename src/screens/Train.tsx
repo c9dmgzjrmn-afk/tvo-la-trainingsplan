@@ -105,8 +105,8 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
                 return (
                   <div key={si} className="now" ref={now}>
                     <div className="soll"><span>Satz {si + 1} von {e.sets.length}</span><strong>SOLL {target}</strong></div>
-                    {e.unit === 'kg' && e.bar && (x.weight ?? 0) > 0 && <Barbell weight={x.weight!} bar={e.bar} />}
-                    {e.unit === 'kg' && x.targetWeight === null && <p className="hint">Kein Gewicht vorgegeben. Trag ein, was du nimmst.</p>}
+                    {e.unit === 'kg' && e.bar && (x.weight ?? 0) > 0 && <Barbell weight={x.weight!} />}
+                    {e.unit === 'kg' && (e.bar || x.targetWeight === null) && <p className="hint">{x.targetWeight === null && 'Kein Gewicht vorgegeben. '}{e.bar ? 'Trag alle Scheiben zusammen ein, ohne die Stange.' : 'Trag ein, was du nimmst.'}</p>}
                     {e.unit === 'kg' && <Stepper label="Gewicht" unit="kg" step={2.5} value={x.weight ?? 0} onChange={(weight) => edit(ei, si, { weight })} />}
                     <Stepper label={e.unit === 'sec' ? 'Zeit' : 'Wiederholungen'} unit={e.unit === 'sec' ? 'Sek.' : 'Wdh.'} step={e.unit === 'sec' ? 5 : 1} integer value={x.reps} onChange={(reps) => edit(ei, si, { reps })} />
                     <button className="btn go wide" onClick={() => complete(ei, si)}><Icon name="check" />{x.done ? 'Übernehmen' : 'Satz fertig'}</button>

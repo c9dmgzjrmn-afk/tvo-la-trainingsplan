@@ -35,7 +35,7 @@ create table public.exercises (
   name text not null check (char_length(name) between 1 and 60),
   category text not null,
   unit text not null default 'kg' check (unit in ('kg', 'bw', 'sec')),
-  bar numeric check (bar in (10, 15, 20)),
+  bar numeric check (bar in (10, 15, 20)),  -- nur noch Merker: gesetzt = Scheiben auf einer Stange, der Wert zählt nicht
   cues text not null default '' check (char_length(cues) <= 2000),  -- Hinweise zur Ausführung
   videos text[] not null default '{}' check (cardinality(videos) <= 5),  -- Links zu Videos
   archived boolean not null default false,

@@ -9,12 +9,12 @@ const UNITS: Record<Unit, string> = { kg: 'Gewicht', bw: 'Nur Wdh.', sec: 'Zeit'
 
 export function ExerciseForm({ exercise, onClose, onSaved }: { exercise?: Exercise; onClose: () => void; onSaved?: (id: string) => void }) {
   const { data, store, act } = useApp()
-  const [e, setE] = useState<Exercise>(exercise ?? { id: uid(), name: '', category: data.exercises[0]?.category ?? 'Beine', unit: 'kg', bar: 20, archived: false, cues: '', videos: [] })
+  const [e, setE] = useState<Exercise>(exercise ?? { id: uid(), name: '', category: data.exercises[0]?.category ?? 'Beine', unit: 'kg', bar: false, archived: false, cues: '', videos: [] })
   const [bad, setBad] = useState(false)
   const save = async (x: Exercise, msg: string) => {
     const videos = x.videos.map(videoUrl).filter((v) => v !== '')
     if (videos.includes(null)) return setBad(true)
-    if (await act(() => store.saveExercise({ ...x, cues: x.cues.trim(), videos: videos.filter((v) => v !== null), name: x.name.trim(), category: x.category.trim(), bar: x.unit === 'kg' ? x.bar : null }), msg)) { onSaved?.(x.id); onClose() }
+    if (await act(() => store.saveExercise({ ...x, cues: x.cues.trim(), videos: videos.filter((v) => v !== null), name: x.name.trim(), category: x.category.trim(), bar: x.unit === 'kg' && Boolean(x.bar) }), msg)) { onSaved?.(x.id); onClose() }
   }
   return (
     <Sheet title={exercise ? 'Übung bearbeiten' : 'Neue Übung'} onClose={onClose}>
@@ -23,8 +23,9 @@ export function ExerciseForm({ exercise, onClose, onSaved }: { exercise?: Exerci
         <label className="field">Bereich<input id="ex-cat" required maxLength={40} list="cats" value={e.category} onChange={(ev) => setE({ ...e, category: ev.target.value })} /></label>
         <datalist id="cats">{[...new Set(data.exercises.map((x) => x.category))].map((c) => <option key={c} value={c} />)}</datalist>
         <div className="field">Was wird eingetragen?<Seg label="Was wird eingetragen" value={e.unit} onChange={(unit) => setE({ ...e, unit })} options={(['kg', 'bw', 'sec'] as Unit[]).map((u) => [u, UNITS[u]])} /></div>
-        {e.unit === 'kg' && <div className="field">Hantelstange<Seg label="Hantelstange" value={String(e.bar ?? 0)} onChange={(b) => setE({ ...e, bar: Number(b) || null })} options={[['20', '20 kg'], ['15', '15 kg'], ['10', '10 kg'], ['0', 'keine']]} /><small>Mit Stange zeigt die App, welche Scheiben aufgelegt werden.</small></div>}
-        <label className="field">Hinweise zur Ausführung<textarea id="ex-cues" rows={4} maxLength={2000} placeholder="Ein Hinweis pro Zeile" value={e.cues} onChange={(ev) => setE({ ...e, cues: ev.target.value })} /></label>
+        {e.unit === 'kg' && <div><label className="switch"><input id="ex-bar" type="checkbox" checked={Boolean(e.bar)} onChange={(ev) => setE({ ...e, bar: ev.target.checked })} /><span>Mit Scheiben auf einer Stange</span></label>
+          <p className="hint">Eingetragen werden dann nur die Scheiben. Das Stangengewicht kannst du in den Infotext schreiben.</p></div>}
+        <label className="field">Infotext zur Übung<textarea id="ex-cues" rows={4} maxLength={2000} placeholder="Ein Hinweis pro Zeile, z. B. Stange: 7,5 kg" value={e.cues} onChange={(ev) => setE({ ...e, cues: ev.target.value })} /></label>
         <div className="field">Videos
           {(e.videos.length ? e.videos : ['']).map((v, i) => <input key={i} id={`ex-video-${i}`} type="text" inputMode="url" autoCapitalize="none" aria-label={`Link zu Video ${i + 1}`} placeholder="Link einfügen, z. B. von YouTube" value={v}
             onChange={(ev) => { setBad(false); setE({ ...e, videos: (e.videos.length ? e.videos : ['']).map((x, k) => (k === i ? ev.target.value : x)) }) }} />)}
@@ -49,7 +50,7 @@ export function ExercisesScreen() {
       <div className="body">
         {cats.map((c) => <section key={c}><div className="title"><h2>{c}</h2></div><div className="list">
           {list.filter((e) => e.category === c).map((e) => (
-            <button key={e.id} className="row" onClick={() => setEdit(e)}><span className="grow"><b className={e.archived ? 'muted' : ''}>{e.name}</b></span><small>{e.videos.length ? 'Video, ' : ''}{e.bar ? `Stange ${e.bar} kg` : UNITS[e.unit]}</small><Icon name="next" /></button>
+            <button key={e.id} className="row" onClick={() => setEdit(e)}><span className="grow"><b className={e.archived ? 'muted' : ''}>{e.name}</b></span><small>{e.videos.length ? 'Video, ' : ''}{e.bar ? 'Scheiben' : UNITS[e.unit]}</small><Icon name="next" /></button>
           ))}</div></section>)}
         {data.exercises.some((e) => e.archived) && <button className="btn wide" onClick={() => setHidden(!hidden)}>{hidden ? 'Ausgeblendete verbergen' : 'Ausgeblendete zeigen'}</button>}
       </div>

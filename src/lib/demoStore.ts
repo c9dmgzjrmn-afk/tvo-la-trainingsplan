@@ -5,7 +5,7 @@ import { startSession } from './stats'
 
 // Beispieldaten zum Ausprobieren. Alles bleibt in diesem Browser.
 const KEY = 'kraftraum-demo-1'
-const EX: [string, string, string, Unit, number | null][] = [
+const EX: [string, string, string, Unit, 20 | null][] = [
   ['knie', 'Kniebeuge', 'Beine', 'kg', 20], ['front', 'Frontkniebeuge', 'Beine', 'kg', 20], ['wade', 'Wadenheben', 'Beine', 'kg', null],
   ['kreuz', 'Kreuzheben', 'Hüfte und Rücken', 'kg', 20], ['hip', 'Hip Thrust', 'Hüfte und Rücken', 'kg', 20], ['nordic', 'Nordic Curls', 'Hüfte und Rücken', 'bw', null],
   ['bank', 'Bankdrücken', 'Oberkörper', 'kg', 20], ['ruder', 'Langhantelrudern', 'Oberkörper', 'kg', 20], ['klimm', 'Klimmzüge', 'Oberkörper', 'bw', null],
@@ -16,8 +16,8 @@ const r25 = (x: number) => Math.round(x / 2.5) * 2.5
 const same = (n: number, reps: number, weight: number | null) => Array.from({ length: n }, () => ({ reps, weight }))
 
 const HELP: Record<string, { cues: string; videos: string[] }> = {
-  knie: { cues: 'Füße etwa schulterbreit, Zehen leicht nach außen\nBauch anspannen, Rücken bleibt gerade\nKnie zeigen in Richtung der Zehen\nFersen bleiben am Boden', videos: ['https://www.youtube.com/results?search_query=kniebeuge+langhantel+technik'] },
-  hip: { cues: 'Schulterblätter auf der Bankkante ablegen\nOben Po anspannen, nicht ins Hohlkreuz gehen', videos: [] },
+  knie: { cues: 'Stange: 20 kg\nFüße etwa schulterbreit, Zehen leicht nach außen\nBauch anspannen, Rücken bleibt gerade\nKnie zeigen in Richtung der Zehen\nFersen bleiben am Boden', videos: ['https://www.youtube.com/results?search_query=kniebeuge+langhantel+technik'] },
+  hip: { cues: 'Stange: 7,5 kg\nSchulterblätter auf der Bankkante ablegen\nOben Po anspannen, nicht ins Hohlkreuz gehen', videos: [] },
 }
 const help = (id: string) => HELP[id] ?? { cues: '', videos: [] }
 
@@ -35,7 +35,7 @@ const seedRehab = (): { plan: Plan; asg: Assignment } => ({
 const demoCoaches = () => [{ id: 'c1', name: 'Trainer 1', me: true, founder: true }, { id: 'c2', name: 'Trainer 2', me: false, founder: false }]
 
 function seed(): Data {
-  const exercises: Exercise[] = EX.map(([id, name, category, unit, bar]) => ({ id, name, category, unit, bar, archived: false, ...help(id) }))
+  const exercises: Exercise[] = EX.map(([id, name, category, unit, bar]) => ({ id, name, category, unit, bar: bar !== null, archived: false, ...help(id) }))
   const athletes: Athlete[] = PEOPLE.map(([id, name], i) => ({ id, name, code: ['K7MPX4WQ2N', 'R3HTB9YCUD', 'W8FNE5JKAV', 'P2XGS6MDHR', 'T9CVQ4BZ7E'][i], connected: i < 4 }))
   const today = new Date().getDay() || 7
   const other = ((today + 2) % 7) + 1

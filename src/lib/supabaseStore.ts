@@ -94,7 +94,7 @@ async function fetchData(): Promise<Data | null> {
     role: coach ? 'coach' : 'athlete', me: coach ? null : athletes[0]?.id ?? null, group: { id: groups[0].id, name: groups[0].name },
     coaches: coachRows.map((c) => ({ id: c.user_id, name: c.name, me: c.user_id === user.id, founder: c.user_id === groups[0].coach_id })),
     athletes: athletes.map((a) => ({ id: a.id, name: a.name, connected: Boolean(a.user_id), code: codes.find((c) => c.athlete_id === a.id)?.code })),
-    exercises: exercises.map((e) => ({ id: e.id, name: e.name, category: e.category, unit: e.unit, bar: e.bar === null ? null : Number(e.bar), archived: e.archived, cues: e.cues, videos: e.videos })),
+    exercises: exercises.map((e) => ({ id: e.id, name: e.name, category: e.category, unit: e.unit, bar: e.bar !== null, archived: e.archived, cues: e.cues, videos: e.videos })),
     plans: plans.map((p) => ({ id: p.id, title: p.title, note: p.note, days: p.days, active: p.active, items: p.items, starts: p.starts, ends: p.ends, exclusive: p.exclusive })),
     assignments: assignments.map((a) => ({ planId: a.plan_id, athleteId: a.athlete_id, weights: a.weights, starts: a.starts, ends: a.ends })),
     sessions: sessions.map((s) => ({
@@ -166,7 +166,7 @@ export const store: Store = {
   deleteAthlete: (id) => run(sb.from('athletes').delete().eq('id', id)),
   saveExercise: async (e) => {
     const g = ok(await sb.from('groups').select('id').single())
-    await run(sb.from('exercises').upsert({ id: e.id, group_id: g.id, name: e.name, category: e.category, unit: e.unit, bar: e.bar, archived: e.archived, cues: e.cues, videos: e.videos }))
+    await run(sb.from('exercises').upsert({ id: e.id, group_id: g.id, name: e.name, category: e.category, unit: e.unit, bar: e.bar ? 20 : null, archived: e.archived, cues: e.cues, videos: e.videos }))
   },
   savePlan: (p, a) => run(sb.rpc('save_plan', { p_plan: p, p_assignments: a })),
   deletePlan: (id) => run(sb.from('plans').delete().eq('id', id)),

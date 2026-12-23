@@ -11,7 +11,8 @@ export function Progress({ sessions }: { sessions: Session[] }) {
   const [metricSel, setMetric] = useState<Metric>('best')
   const ex = list.find((e) => e.id === exId) ?? list[0]
   if (!ex) return <p className="empty">Nach dem ersten Training erscheint hier die Entwicklung.</p>
-  const metrics = METRICS[ex.unit]
+  // Ohne Stangengewicht wäre ein geschätztes Maximum zu niedrig
+  const metrics = METRICS[ex.unit].filter(([m]) => m !== 'max' || !ex.bar)
   const metric = metrics.some(([m]) => m === metricSel) ? metricSel : 'best'
   const pts = progress(sessions, ex.id, ex.unit, metric)
   const unit = ex.unit === 'kg' ? 'kg' : ex.unit === 'sec' ? 'Sek.' : 'Wdh.'
@@ -28,6 +29,7 @@ export function Progress({ sessions }: { sessions: Session[] }) {
             <span>{pts.length > 1 ? `${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${num(Math.abs(diff))} ${unit} seit ${shortDate(pts[0].at)}` : 'erster Eintrag'}</span></div>
           <Chart pts={pts} unit={unit} />
           <div className="legend"><span><i className="l-ist" />IST</span><span><i className="l-soll" />SOLL</span></div>
+          {ex.bar && <p className="hint">Nur die Scheiben, ohne die Stange.</p>}
           {metric === 'max' && <p className="hint">Rechenwert nach Epley aus dem besten Satz mit höchstens 10 Wiederholungen. Kein getestetes Maximum.</p>}
           <details><summary>Werte als Tabelle</summary>
             <table><thead><tr><th>Datum</th><th>SOLL</th><th>IST</th></tr></thead>

@@ -165,7 +165,7 @@ function ItemCard({ it, draft, first, last, onItem, onMove, onRemove, onWeight }
       <div className="grid4">
         <label>Sätze<NumInput integer label="Sätze" value={it.sets.length} onChange={(n) => n && count(n)} /></label>
         {!split && <label>{repUnit(ex.unit)}<NumInput integer label={repUnit(ex.unit)} value={s0.reps || null} onChange={(n) => all({ reps: n ?? 0 })} /></label>}
-        {!split && kg && <label>kg<NumInput label="Gewicht in kg" placeholder="frei" value={s0.weight} onChange={(weight) => all({ weight })} /></label>}
+        {!split && kg && <label>{ex.bar ? 'Scheiben (kg)' : 'kg'}<NumInput label="Gewicht in kg" placeholder="frei" value={s0.weight} onChange={(weight) => all({ weight })} /></label>}
         <label>Pause (Sek.)<NumInput integer label="Pause in Sekunden" placeholder="keine" value={it.rest} onChange={(rest) => onItem({ ...it, rest })} /></label>
       </div>
       {split && <div className="split">{it.sets.map((s, i) => (

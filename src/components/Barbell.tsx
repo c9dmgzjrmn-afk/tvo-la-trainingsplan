@@ -8,14 +8,12 @@ const LOOK: Record<number, { fill: string; h: number; w: number; ink: string }> 
   5: { fill: '#F6F3EF', h: 56, w: 11, ink: '#1b1717' }, 2.5: { fill: '#D3222A', h: 44, w: 9, ink: '#fff' }, 1.25: { fill: '#8d8a88', h: 36, w: 7, ink: '#fff' },
 }
 
-/** Zeigt die beladene Hantel. Eine Seite wird beschriftet. */
-export function Barbell({ weight, bar }: { weight: number; bar: number }) {
-  const { plates: side, rest } = plates(weight, bar)
+/** Zeigt, welche Scheiben auf jede Seite kommen. weight: alle Scheiben zusammen, ohne Stange */
+export function Barbell({ weight }: { weight: number }) {
+  const { plates: side, rest } = plates(weight)
   let x = 92
   const right = side.map((p) => { const l = LOOK[p]; const r = { p, x, ...l }; x += l.w + 1.5; return r })
-  const text = weight < bar ? `Die leere Stange wiegt schon ${bar} kg`
-    : !side.length && !rest ? `Nur die Stange (${bar} kg)`
-    : `Je Seite ${side.map(num).join(' + ')} kg${rest ? `, es fehlen ${num(rest * 2)} kg` : ''}`
+  const text = (side.length ? `Je Seite ${side.map(num).join(' + ')} kg` : 'Dafür gibt es keine passenden Scheiben') + (side.length && rest ? `, es fehlen ${num(rest * 2)} kg` : '')
   return (
     <figure className="barbell">
       <svg viewBox="-170 -58 340 116" role="img" aria-label={text}>

@@ -59,14 +59,14 @@ export function lastSets(sessions: Session[], exerciseId: string, exclude?: stri
   return best?.sets ?? null
 }
 
-export function trainedExercises(sessions: Session[]): { id: string; name: string; unit: Unit; count: number }[] {
-  const m = new Map<string, { id: string; name: string; unit: Unit; count: number }>()
+export function trainedExercises(sessions: Session[]): { id: string; name: string; unit: Unit; bar: boolean; count: number }[] {
+  const m = new Map<string, { id: string; name: string; unit: Unit; bar: boolean; count: number }>()
   for (const s of [...sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt)))
     for (const e of s.entries) {
       if (!e.sets.some((x) => x.done)) continue
       const cur = m.get(e.exerciseId)
       if (cur) cur.count++
-      else m.set(e.exerciseId, { id: e.exerciseId, name: e.name, unit: e.unit, count: 1 })
+      else m.set(e.exerciseId, { id: e.exerciseId, name: e.name, unit: e.unit, bar: Boolean(e.bar), count: 1 })
     }
   return [...m.values()].sort((a, b) => b.count - a.count)
 }
@@ -91,8 +91,8 @@ export function startSession(id: string, plan: Plan, a: Assignment | undefined, 
 }
 
 /** Scheiben je Seite. rest > 0: mit üblichen Scheiben nicht genau ladbar. */
-export function plates(weight: number, bar: number): { plates: number[]; rest: number } {
-  let side = Math.round(((weight - bar) / 2) * 100) / 100
+export function plates(weight: number): { plates: number[]; rest: number } {
+  let side = Math.round((weight / 2) * 100) / 100
   const out: number[] = []
   for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (side >= p - 1e-9) { out.push(p); side = Math.round((side - p) * 100) / 100 }
   return { plates: out, rest: Math.max(0, side) }
