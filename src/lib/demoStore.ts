@@ -1,4 +1,4 @@
-import type { Assignment, Athlete, Data, Exercise, Plan, Session, Store, Unit } from '../types'
+import type { Assignment, Athlete, Data, Exercise, Plan, Reminder, Session, Store, Team, Unit } from '../types'
 import { uid } from './format'
 import { isoDay } from './period'
 import { startSession } from './stats'
@@ -21,11 +21,11 @@ const HELP: Record<string, { cues: string; videos: string[] }> = {
 }
 const help = (id: string) => HELP[id] ?? { cues: '', videos: [] }
 
-const open = { starts: null, ends: null, exclusive: false }
+const open = { starts: null, ends: null, exclusive: false, teams: [] as string[] }
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d) }
-const winter = () => ({ starts: inDays(-77), ends: inDays(70), exclusive: false })
+const winter = () => ({ starts: inDays(-77), ends: inDays(70), exclusive: false, teams: ['t1', 't2'] })
 const seedRehab = (): { plan: Plan; asg: Assignment } => ({
-  plan: { id: 'p3', title: 'Aufbau nach Verletzung', note: 'Nur schmerzfrei trainieren. Bei Schmerzen abbrechen und melden.', days: [], active: true, starts: inDays(-2), ends: inDays(26), exclusive: true, items: [
+  plan: { id: 'p3', title: 'Aufbau nach Verletzung', note: 'Nur schmerzfrei trainieren. Bei Schmerzen abbrechen und melden.', days: [], active: true, starts: inDays(-2), ends: inDays(26), exclusive: true, teams: [], items: [
     { id: 'k1', exerciseId: 'wade', sets: same(3, 15, 20), rest: 60, note: 'Langsam und kontrolliert' },
     { id: 'k2', exerciseId: 'hip', sets: same(3, 12, 30), rest: 90, note: '' },
     { id: 'k3', exerciseId: 'plank', sets: same(3, 30, null), rest: 60, note: '' }] },
@@ -34,8 +34,10 @@ const seedRehab = (): { plan: Plan; asg: Assignment } => ({
 
 const demoCoaches = () => [{ id: 'c1', name: 'Trainer 1', me: true, founder: true }, { id: 'c2', name: 'Trainer 2', me: false, founder: false }]
 
+const demoTeams = (): Team[] => [{ id: 't1', name: 'U18+ Mädels', members: ['mia', 'lea', 'emma'] }, { id: 't2', name: 'U18+ Jungs', members: ['ben', 'noah'] }]
+
 function seed(): Data {
-  const exercises: Exercise[] = EX.map(([id, name, category, unit, bar]) => ({ id, name, category, unit, bar: bar !== null, archived: false, ...help(id) }))
+  const exercises: Exercise[] = EX.map(([id, name, category, unit, bar]) => ({ id, name, category, unit, bar: bar !== null, archived: false, images: [], ...help(id) }))
   const athletes: Athlete[] = PEOPLE.map(([id, name], i) => ({ id, name, code: ['K7MPX4WQ2N', 'R3HTB9YCUD', 'W8FNE5JKAV', 'P2XGS6MDHR', 'T9CVQ4BZ7E'][i], connected: i < 4 }))
   const today = new Date().getDay() || 7
   const other = ((today + 2) % 7) + 1
@@ -80,13 +82,15 @@ function seed(): Data {
       sessions.push(s)
     })
   })
-  return { role: 'coach', me: null, group: { id: 'g', name: 'Leistungsgruppe U18' }, coaches: demoCoaches(), athletes, exercises, plans: [...plans, rehab.plan], assignments: [...assignments, rehab.asg], sessions }
+  return { role: 'coach', me: null, group: { id: 'g', name: 'Leistungsgruppe U18' }, coaches: demoCoaches(), teams: demoTeams(), athletes, exercises, plans: [...plans, rehab.plan], assignments: [...assignments, rehab.asg], sessions }
 }
 
 let db: Data
 try { db = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? seed() } catch { db = seed() }
 // ältere gespeicherte Demo-Stände ergänzen
-db.exercises = db.exercises.map((e) => ({ ...help(e.id), ...e }))
+db.exercises = db.exercises.map((e) => ({ ...help(e.id), ...e, images: e.images ?? [] }))
+db.teams ??= demoTeams().map((t) => ({ ...t, members: t.members.filter((m) => db.athletes.some((a) => a.id === m)) }))
+db.plans = db.plans.map((p) => ({ ...p, teams: p.teams ?? [] }))
 db.coaches ??= demoCoaches()
 if (db.plans.some((p) => p.starts === undefined)) {
   db.plans = db.plans.map((p) => ({ ...p, ...(p.id === 'p1' ? winter() : open) }))
@@ -97,6 +101,20 @@ let listener = () => {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* Browser ohne Speicher */ } }
 const commit = async (change?: () => void) => { change?.(); persist(); listener() }
 const upsert = <T extends { id: string }>(list: T[], x: T) => (list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x])
+
+const pictures = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(KEY + '-bilder') ?? '{}') } catch { return {} } }
+let shown: Record<string, string> = pictures()
+let reminder: Reminder | null = null
+// gleiche Regeln wie save_team in der Datenbank
+function saveTeam(t: Team) {
+  const old = db.teams.find((x) => x.id === t.id)?.members ?? []
+  db.teams = upsert(db.teams, t)
+  for (const p of db.plans.filter((x) => x.teams.includes(t.id))) {
+    const inOther = (a: string) => db.teams.some((x) => p.teams.includes(x.id) && x.members.includes(a))
+    db.assignments = db.assignments.filter((a) => a.planId !== p.id || !old.includes(a.athleteId) || inOther(a.athleteId))
+    for (const athleteId of t.members.filter((m) => !old.includes(m))) if (!db.assignments.some((a) => a.planId === p.id && a.athleteId === athleteId)) db.assignments.push({ planId: p.id, athleteId, weights: {}, starts: null, ends: null })
+  }
+}
 
 export const demo = {
   reset: () => commit(() => { const { role, me } = db; db = { ...seed(), role, me } }),
@@ -114,7 +132,7 @@ export const store: Store = {
     const assignments = db.assignments.filter((a) => a.athleteId === db.me)
     return structuredClone({
       ...db, assignments, athletes: db.athletes.filter((a) => a.id === db.me).map((a) => ({ ...a, code: undefined })),
-      plans: db.plans.filter((p) => p.active && assignments.some((a) => a.planId === p.id)), sessions: db.sessions.filter((s) => s.athleteId === db.me),
+      plans: db.plans.filter((p) => p.active && assignments.some((a) => a.planId === p.id)), sessions: db.sessions.filter((s) => s.athleteId === db.me), teams: [],
     })
   },
   subscribe: (cb) => { listener = cb; return () => { listener = () => {} } },
@@ -122,13 +140,28 @@ export const store: Store = {
   claim: async () => {}, coachLogin: async () => {}, coachSignup: async () => true, createGroup: async () => {}, signOut: async () => {}, joinAsCoach: async () => {}, inviteCoach: async () => newCode(),
   renameCoach: (name) => commit(() => { db.coaches = db.coaches.map((c) => (c.me ? { ...c, name } : c)) }),
   removeCoach: (id) => commit(() => { db.coaches = db.coaches.filter((c) => c.id !== id) }),
-  addAthlete: (name) => commit(() => { db.athletes.push({ id: uid(), name, code: newCode(), connected: false }) }),
+  addAthlete: (name, team) => commit(() => {
+    const id = uid()
+    db.athletes.push({ id, name, code: newCode(), connected: false })
+    if (team) saveTeam({ ...team, members: [...team.members, id] })
+  }),
+  saveTeam: (t) => commit(() => saveTeam(t)),
+  deleteTeam: (id) => commit(() => { db.teams = db.teams.filter((t) => t.id !== id); db.plans = db.plans.map((p) => ({ ...p, teams: p.teams.filter((t) => t !== id) })) }),
+  image: async (id) => shown[id] ?? '',
+  reminder: async () => ({ can: 'yes', value: reminder }),
+  setReminder: async (r) => { reminder = r },
+  testReminder: async () => { throw new Error('In der Demo kommen keine Mitteilungen.') },
   renameAthlete: (id, name) => commit(() => { db.athletes = db.athletes.map((a) => (a.id === id ? { ...a, name } : a)) }),
   resetCode: (id) => commit(() => { db.athletes = db.athletes.map((a) => (a.id === id ? { ...a, code: newCode(), connected: false } : a)) }),
   deleteAthlete: (id) => commit(() => {
-    db.athletes = db.athletes.filter((a) => a.id !== id); db.assignments = db.assignments.filter((a) => a.athleteId !== id); db.sessions = db.sessions.filter((s) => s.athleteId !== id)
+    db.athletes = db.athletes.filter((a) => a.id !== id); db.teams = db.teams.map((t) => ({ ...t, members: t.members.filter((m) => m !== id) })); db.assignments = db.assignments.filter((a) => a.athleteId !== id); db.sessions = db.sessions.filter((s) => s.athleteId !== id)
   }),
-  saveExercise: (e) => commit(() => { db.exercises = upsert(db.exercises, e) }),
+  saveExercise: (e, added) => commit(() => {
+    db.exercises = upsert(db.exercises, e)
+    const used = new Set(db.exercises.flatMap((x) => x.images))
+    shown = Object.fromEntries(Object.entries({ ...shown, ...added }).filter(([id]) => used.has(id)))
+    try { localStorage.setItem(KEY + '-bilder', JSON.stringify(shown)) } catch { /* Speicher voll: Bild bleibt bis zum Neuladen */ }
+  }),
   savePlan: (p, a) => commit(() => { db.plans = upsert(db.plans, p); db.assignments = [...db.assignments.filter((x) => x.planId !== p.id), ...a] }),
   deletePlan: (id) => commit(() => { db.plans = db.plans.filter((p) => p.id !== id); db.assignments = db.assignments.filter((a) => a.planId !== id) }),
   saveSession: (s) => commit(() => { db.sessions = upsert(db.sessions, structuredClone(s)) }),

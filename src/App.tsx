@@ -4,6 +4,8 @@ import { Ctx, useApp as useCtx, type AppCtx } from './lib/context'
 import { demo, store as demoStore } from './lib/demoStore'
 import { isConfigured, store as liveStore } from './lib/supabaseStore'
 import { Coaches } from './screens/Coaches'
+import { ReminderSettings } from './screens/Reminder'
+import { Party, type Cheer } from './components/Party'
 import { Head, Icon } from './components/ui'
 import { Progress } from './components/Progress'
 import { SessionRow, SessionView } from './components/SessionView'
@@ -41,6 +43,7 @@ export default function App() {
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [cheer, setCheer] = useState<Cheer | null>(null)
   const seq = useRef(0), timer = useRef(0)
 
   const toast = useCallback((m: string) => { setMsg(m); clearTimeout(timer.current); timer.current = window.setTimeout(() => setMsg(null), 3500) }, [])
@@ -63,7 +66,7 @@ export default function App() {
   }, [status, load])
 
   const ctx = useMemo<AppCtx | null>(() => data && ({
-    data, store, toast,
+    data, store, toast, celebrate: (title, text) => setCheer({ title, text, id: Date.now() }),
     act: async (fn, done) => {
       try { await fn(); await load(); if (done) toast(done); return true } catch (e) { toast(e instanceof Error ? e.message : String(e)); return false }
     },
@@ -82,6 +85,7 @@ export default function App() {
     <>
       {DEMO && data && <DemoBar data={data} />}
       {page}
+      {cheer && <Party key={cheer.id} cheer={cheer} onDone={() => setCheer(null)} />}
       {msg && <div className="toast" role="status">{msg}</div>}
     </>
   )
@@ -115,7 +119,7 @@ function Main({ ctx, onSignedOut }: { ctx: AppCtx; onSignedOut: () => void }) {
   else if (view?.v === 'plan') page = <PlanEditor id={view.id} copyOf={view.copyOf} forAthlete={view.forAthlete} back={back} />
   else if (view?.v === 'settings') page = <Settings back={back} onSignedOut={onSignedOut} />
   else if (view?.v === 'workout' && session) page = <WorkoutScreen key={session.id} session={session} back={back} />
-  else if (view?.v === 'session' && session) page = <><Head title={session.planTitle} sub={coach ? data.athletes.find((a) => a.id === session.athleteId)?.name : undefined} back={back} /><div className="body"><SessionView s={session} /></div></>
+  else if (view?.v === 'session' && session) page = <><Head title={session.planTitle} sub={coach ? data.athletes.find((a) => a.id === session.athleteId)?.name : undefined} back={back} /><div className="body"><SessionView s={session} sessions={data.sessions} /></div></>
   else if (view) page = <><Head title="Nicht mehr vorhanden" back={back} /><div className="body"><p className="empty">Dieses Training gibt es nicht mehr.</p></div></>
   else if (tab === 'group') page = <GroupScreen openAthlete={(id) => open({ v: 'athlete', id })} openSession={openSession} openSettings={settings} />
   else if (tab === 'plans') page = <PlansScreen open={(id, copyOf) => open({ v: 'plan', id, copyOf })} />
@@ -145,6 +149,7 @@ function Settings({ back, onSignedOut }: { back: () => void; onSignedOut: () => 
       <div className="body">
         <p>{data.role === 'coach' ? `Du bist Trainer der Gruppe ${data.group.name}.` : `Du trainierst in der Gruppe ${data.group.name}. Dein Trainer sieht deine Trainings, die anderen Athleten sehen sie nicht.`}</p>
         {data.role === 'coach' && data.coaches.length > 0 && <Coaches />}
+        {data.role === 'athlete' && <ReminderSettings />}
         <p>{pending ? `${pending} ${pending === 1 ? 'Training wartet' : 'Trainings warten'} auf Internet und wird dann übertragen.` : 'Alles ist übertragen.'}</p>
         {DEMO ? <p className="hint">In der Demo gibt es keine Anmeldung.</p> : <button className="btn wide" onClick={() => void out()}>Abmelden</button>}
       </div></>

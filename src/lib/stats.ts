@@ -1,3 +1,4 @@
+import { setText } from './format'
 import type { Assignment, Entry, Exercise, Plan, Session, SetResult, Unit } from '../types'
 
 export function setMet(s: SetResult): boolean {
@@ -101,4 +102,47 @@ export function plates(weight: number): { plates: number[]; rest: number } {
 /** SOLL eines Athleten für eine Übung im Plan, mit eigenen Gewichten */
 export function personalSets(item: Plan['items'][number], a: Assignment | undefined) {
   return item.sets.map((s, i) => ({ reps: s.reps, weight: a?.weights[item.id]?.[i] ?? s.weight }))
+}
+
+/** Rang eines Satzes: erst Gewicht, dann Wiederholungen */
+const rank = (s: SetResult, unit: Unit) => (unit === 'kg' ? (s.weight ?? 0) * 10000 : 0) + s.reps
+const doneSets = (s: Session, exerciseId: string) => s.entries.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets).filter((x) => x.done && x.reps > 0)
+const top = (sets: SetResult[], unit: Unit) => (sets.length ? sets.reduce((b, x) => (rank(x, unit) > rank(b, unit) ? x : b)) : null)
+
+/** Bester Satz bisher, wenn x ihn schlägt. Beim allerersten Mal gibt es nichts zu schlagen. */
+export function beaten(x: SetResult, before: SetResult[], unit: Unit): SetResult | null {
+  const best = top(before.filter((b) => b.done && b.reps > 0), unit)
+  return best && x.reps > 0 && rank(x, unit) > rank(best, unit) ? best : null
+}
+/** Alle erledigten Sätze einer Übung vor diesem Training. sessions gehören zu einem Athleten. */
+export const setsBefore = (sessions: Session[], s: Session, exerciseId: string) =>
+  sessions.filter((o) => o.id !== s.id && o.athleteId === s.athleteId && o.startedAt < s.startedAt).flatMap((o) => doneSets(o, exerciseId))
+
+export interface Best { id: string; name: string; text: string; before: string | null; at: string }
+/** Neue Bestleistungen in einem Training */
+export function records(sessions: Session[], s: Session): Best[] {
+  return [...new Map(s.entries.map((e) => [e.exerciseId, e])).values()].flatMap((e) => {
+    const x = top(doneSets(s, e.exerciseId), e.unit), old = x && beaten(x, setsBefore(sessions, s, e.exerciseId), e.unit)
+    return x && old ? [{ id: e.exerciseId, name: e.name, text: setText(x.reps, x.weight, e.unit), before: setText(old.reps, old.weight, e.unit), at: s.startedAt }] : []
+  })
+}
+/** Bester Satz je Übung, häufig trainierte zuerst */
+export function bests(sessions: Session[]): Best[] {
+  return trainedExercises(sessions).flatMap((e) => {
+    const all = sessions.flatMap((s) => doneSets(s, e.id).map((x) => ({ x, at: s.startedAt }))).sort((a, b) => a.at.localeCompare(b.at))
+    if (!all.length) return []
+    const b = all.reduce((m, c) => (rank(c.x, e.unit) > rank(m.x, e.unit) ? c : m))
+    return [{ id: e.id, name: e.name, text: setText(b.x.reps, b.x.weight, e.unit), before: null, at: b.at }]
+  })
+}
+
+/** Wochen in Folge mit mindestens einem beendeten Training. Die laufende Woche darf noch offen sein. */
+export function streak(sessions: Session[], now = new Date()): number {
+  const monday = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))
+  const weeks = new Set(sessions.filter((s) => s.finishedAt).map((s) => monday(new Date(s.startedAt)).getTime()))
+  const w = monday(now)
+  let n = 0
+  if (!weeks.has(w.getTime())) w.setDate(w.getDate() - 7)
+  while (weeks.has(w.getTime())) { n++; w.setDate(w.getDate() - 7) }
+  return n
 }

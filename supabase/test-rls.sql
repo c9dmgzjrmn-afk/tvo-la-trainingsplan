@@ -1,6 +1,11 @@
 -- Prüft die Zugriffsrechte lokal (leeres PostgreSQL, NICHT im echten Projekt ausführen).
 -- psql -v ON_ERROR_STOP=1 -f supabase/test-rls.sql
-create role anon; create role authenticated;
+create role anon; create role authenticated; create role service_role;
+-- Ersatz für pg_net und pg_cron
+create schema net; create schema cron;
+create table net.calls (url text, body jsonb);
+create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language sql as $$ insert into net.calls values (url, body); select 1::bigint $$;
+create function cron.schedule(a text, b text, c text) returns bigint language sql as $$ select 1::bigint $$;
 create schema auth;
 create table auth.users (id uuid primary key);
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt', true), ''), '{}')::jsonb $$;
@@ -105,3 +110,83 @@ select login(4, false);
 select expect((select count(*) from athletes) + (select count(*) from sessions) + (select count(*) from groups) = 0, 'entfernter Trainer sieht nichts mehr');
 select expect(fails(format('select join_as_coach(%L, %L)', :'inv', 'X')), 'Trainer-Code gilt nur einmal');
 reset role;
+
+-- Trainingsgruppen, Bilder, Erinnerungen (zweimal einspielen muss gehen)
+\ir 03-gruppen-bilder-erinnerung.sql
+\ir 03-gruppen-bilder-erinnerung.sql
+select expect((select count(*) from net.calls) = 2 and (select count(*) from push_config) = 1, 'Schlüssel werden angefordert');
+grant execute on function public.expect, public.fails, public.login to service_role;
+set role authenticated;
+select login(1, false);
+select add_athlete('D');
+select id as d from athletes where name = 'D' \gset
+select code as cd from athlete_codes where athlete_id = :'d' \gset
+select code as cc from athlete_codes where athlete_id = :'c' \gset
+\set t1 30000000-0000-0000-0000-000000000001
+\set t2 30000000-0000-0000-0000-000000000002
+\set gp 10000000-0000-0000-0000-000000000006
+select save_team(:'t1', 'Mädels', array[:'c']::uuid[]);
+select save_team(:'t2', 'Jungs', '{}');
+select save_plan(jsonb_build_object('id', :'gp', 'title', 'Gruppenplan', 'days', '[1,2,3,4,5,6,7]'::jsonb, 'active', true, 'items', '[]'::jsonb, 'teams', jsonb_build_array(:'t1', :'t2')),
+  jsonb_build_array(jsonb_build_object('athleteId', :'c', 'weights', '{"x":[30]}'::jsonb)));
+select save_team(:'t1', 'Mädels', array[:'c', :'d']::uuid[]);
+select expect((select count(*) from assignments where plan_id = :'gp') = 2 and (select weights from assignments where plan_id = :'gp' and athlete_id = :'c') = '{"x":[30]}', 'neues Mitglied erhält den Gruppenplan, eigene Gewichte bleiben');
+select save_team(:'t2', 'Jungs', array[:'d']::uuid[]);
+select save_team(:'t1', 'Mädels', array[:'c']::uuid[]);
+select expect((select count(*) from assignments where plan_id = :'gp') = 2, 'Plan bleibt, wenn eine andere Gruppe ihn mitbringt');
+select save_team(:'t2', 'Jungs', '{}');
+select expect((select count(*) from assignments where plan_id = :'gp') = 1, 'wer die Gruppe verlässt, verliert ihren Plan');
+select save_team(:'t2', 'Jungs', array[:'d']::uuid[]);
+select id as ex from exercises limit 1 \gset
+insert into exercise_images(exercise_id, data) values (:'ex', 'data:image/webp;base64,AAAA');
+select expect(fails(format($$insert into exercise_images(exercise_id, data) values (%L, 'javascript:x')$$, :'ex')), 'nur Bilder erlaubt');
+select expect(fails('select * from push_config') and fails('select * from push_subs') and fails($$select claim_reminders('x')$$) and fails('select run_reminders()'), 'Trainer kommt nicht an Schlüssel und Geräte');
+select login(4, false);
+select expect((select count(*) from teams) + (select count(*) from team_members) + (select count(*) from exercise_images) = 0, 'Fremder sieht keine Gruppen und Bilder');
+select expect(fails($$select set_reminder('https://fcm.googleapis.com/fcm/send/x', 'p', 'a', '07:00', false)$$), 'Fremder kann keine Erinnerung anlegen');
+select login(2, true);
+select claim_athlete(:'cc');
+select expect((select count(*) from teams) + (select count(*) from team_members) = 0 and (select count(*) from exercise_images) = 1, 'Athlet sieht Bilder, aber keine Gruppen');
+select expect(fails(format($$insert into exercise_images(exercise_id, data) values (%L, 'data:image/png;base64,A')$$, :'ex')) and fails($$select save_team(gen_random_uuid(), 'x', '{}')$$), 'Athlet ändert weder Bilder noch Gruppen');
+select expect(fails($$select set_reminder('https://intern.example/x', 'p', 'a', '07:00', false)$$), 'nur echte Push-Dienste erlaubt');
+select set_reminder('https://fcm.googleapis.com/fcm/send/c', 'p', 'a', '07:00', false);
+select expect(my_reminder('https://fcm.googleapis.com/fcm/send/c') = '{"time":"07:00","dayBefore":false}', 'Erinnerung gespeichert');
+select login(3, true);
+select claim_athlete(:'cd');
+select set_reminder('https://web.push.apple.com/d', 'p', 'a', '19:00', true);
+select expect(my_reminder('https://fcm.googleapis.com/fcm/send/c') is null, 'fremde Erinnerung nicht lesbar');
+reset role;
+update push_subs set sent = null;
+-- 4.1.2027 ist ein Montag, Winterzeit: 7 Uhr in Berlin = 6 Uhr UTC. 5.7.2027: 7 Uhr = 5 Uhr UTC.
+create function public.n(t timestamptz) returns text language sql as $$ select coalesce(string_agg(right(endpoint, 1) || ' ' || title || ': ' || body, '|' order by endpoint), '') from due_reminders(t) $$;
+select expect(n('2027-01-04 05:59Z') = '' and n('2027-01-04 06:00Z') = 'c Heute ist Krafttraining: Gruppenplan', 'pünktlich im Winter');
+select expect(n('2027-07-05 04:59Z') = '' and n('2027-07-05 05:00Z') like 'c Heute%' and n('2027-07-05 07:00Z') = '', 'pünktlich im Sommer, nicht zu spät');
+select expect(n('2027-01-04 18:00Z') = 'd Morgen ist Krafttraining: Gruppenplan', 'am Vorabend');
+update plans set days = '{2}' where id = :'gp';
+select expect(n('2027-01-04 06:00Z') = '' and n('2027-01-04 18:00Z') like 'd Morgen%' and n('2027-01-05 06:00Z') like 'c Heute%', 'nur an Trainingstagen');
+update plans set ends = '2027-01-04' where id = :'gp';
+select expect(n('2027-01-04 18:00Z') = '' and n('2027-01-05 06:00Z') = '', 'nicht nach dem Ende des Plans');
+update plans set ends = null where id = :'gp';
+insert into plans(id, group_id, title, days, exclusive) select '10000000-0000-0000-0000-000000000007', group_id, 'Reha C', '{3}', true from plans where id = :'gp';
+insert into assignments(plan_id, athlete_id) values ('10000000-0000-0000-0000-000000000007', :'c');
+select expect(n('2027-01-05 06:00Z') = '' and n('2027-01-06 06:00Z') like '%Reha C', 'ersetzender Plan gilt auch für die Erinnerung');
+insert into sessions(id, athlete_id, plan_title, started_at, entries) values (gen_random_uuid(), :'c', 'x', '2027-01-06 05:30Z', '[]');
+select expect(n('2027-01-06 06:00Z') = '', 'keine Erinnerung, wenn schon trainiert wurde');
+-- Versand
+select secret as sec from push_config \gset
+set role service_role;
+select expect(fails($$select claim_reminders('falsch')$$), 'ohne Geheimnis kein Versand');
+select expect(claim_reminders(:'sec') ->> 'needKey' = 'true', 'Schlüssel fehlt noch');
+select store_push_keys(:'sec', 'PUB', '{"d":"x"}');
+select store_push_keys(:'sec', 'NEU', '{"d":"y"}');
+set role authenticated;
+select login(3, true);
+select expect(push_key() = 'PUB', 'Schlüssel wird nur einmal gesetzt');
+select test_reminder();
+select expect(fails('select test_reminder()'), 'Testmitteilung nicht beliebig oft');
+set role service_role;
+select expect((select count(*) from jsonb_array_elements(claim_reminders(:'sec') -> 'due') x where x ->> 'title' like '%funktionieren') = 1, 'Testmitteilung nur an das eigene Handy');
+select expect((select count(*) from jsonb_array_elements(claim_reminders(:'sec') -> 'due') x where (x ->> 'test')::boolean) = 0, 'Testmitteilung nur einmal');
+select forget_push(:'sec', array['https://web.push.apple.com/d']);
+reset role;
+select expect((select count(*) from push_subs) = 1 and (select count(*) from net.calls) = 3, 'abgemeldete Geräte werden vergessen');

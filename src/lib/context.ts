@@ -7,6 +7,8 @@ export interface AppCtx {
   /** Aktion ausführen, Erfolg oder Fehler als Hinweis zeigen. true = hat geklappt */
   act: (fn: () => Promise<void>, done?: string) => Promise<boolean>
   toast: (msg: string) => void
+  /** Glückwunsch mit Konfetti */
+  celebrate: (title: string, text: string) => void
   /** Training sofort auf dem Bildschirm und im Speicher ändern */
   putSession: (s: Session) => void
 }

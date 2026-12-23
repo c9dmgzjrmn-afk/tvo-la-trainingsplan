@@ -106,3 +106,14 @@ a.btn{text-decoration:none}.ex-head{display:flex;align-items:center;justify-cont
 .own-dates{padding:10px 0;border-top:1px solid var(--line);display:grid;gap:6px}.own-dates b{font-weight:600}.list.spaced{margin-top:8px}.seg button{padding-inline:2px}
 .seg button{flex:1 1 auto}@media(min-width:420px){.seg button{flex:1 1 0}}
 .hint.after,.btn.after{margin-block:12px}
+.btn.start{justify-self:start}.chips .dashed{border-style:dashed}.file{position:relative;justify-self:start}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}.file:focus-within{outline:3px solid light-dark(#1d56a5,#8bb8f5);outline-offset:2px}
+.pic{display:block;width:100%;height:auto;max-height:46dvh;object-fit:contain;background:#fff;border-radius:12px;border:1px solid var(--line)}.pic.wait{height:160px;background:var(--panel)}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pics>div{display:grid;gap:6px;align-content:space-between}.pics .pic{max-height:130px}
+.streak,.best-line{display:flex;align-items:center;gap:6px}.head .streak{margin-top:8px}.streak .icon,.best-line .icon,.bests .icon{flex:none}.best-line{font-weight:600}
+.bests{background:var(--panel);border-radius:14px;padding:14px 16px}.bests h3{display:flex;align-items:center;gap:8px}.bests ul{list-style:none;padding:0;margin-top:8px}.bests li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid var(--line)}.bests li span:last-child{text-align:right}
+.reminder{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.party-card{z-index:1}.party{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:hidden}.party-card{position:absolute;inset:calc(16px + env(safe-area-inset-top)) 16px auto;margin:auto;max-width:440px;display:grid;justify-items:center;gap:4px;text-align:center;background:#0c447c;color:#fff;border-radius:18px;padding:20px;box-shadow:0 10px 40px rgb(0 0 0/.45);animation:pop .35s ease-out}
+.party-card strong{font:700 34px/1.05 var(--head)}.party-card .icon{width:40px;height:40px;fill:#ffd24a;stroke:#ffd24a}
+.party>i{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;opacity:0;animation:fall 2.6s cubic-bezier(.3,.2,.6,1) both}
+@keyframes pop{from{scale:.7;opacity:0}}@keyframes fall{0%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translate(var(--x),105vh) rotate(var(--r))}}
+@media(prefers-reduced-motion:reduce){.party>i{display:none}.party-card{animation:none}}

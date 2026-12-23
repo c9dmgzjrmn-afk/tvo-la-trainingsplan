@@ -19,6 +19,10 @@ Das erzwingt die Datenbank (`supabase/schema.sql`), geprüft mit `supabase/test-
 2. Unter Authentication die anonyme Anmeldung ("Anonymous sign-ins") einschalten. Das Limit pro Stunde und IP-Adresse prüfen, falls sich alle im selben WLAN anmelden.
 3. `.env.production` enthält URL und Publishable key (beide dürfen öffentlich sein). Ein Push auf `main` stellt die App über GitHub Pages online (Settings > Pages > Source: GitHub Actions).
 4. Trainer registriert sich zuerst und gründet die Gruppe. Danach kann niemand sonst eine Gruppe gründen. Weitere Trainer lädt er in den Einstellungen per Code ein.
+5. Für Trainingsgruppen, Bilder und Erinnerungen: Edge Function `erinnerung` mit dem Inhalt von `supabase/functions/erinnerung/index.ts` anlegen und dort "Verify JWT" ausschalten. Danach `supabase/03-gruppen-bilder-erinnerung.sql` ausführen (bei einem anderen Projekt vorher die Adresse in `push_config` anpassen).
+
+## Erinnerungen
+Die Datenbank prüft alle fünf Minuten (pg_cron), wer an einem Trainingstag erinnert werden will, und ruft dann die Edge Function auf. Diese verschickt Web-Push-Nachrichten. Die Schlüssel entstehen beim ersten Aufruf von selbst. Auf dem iPhone klappt das nur, wenn die App auf dem Home-Bildschirm liegt.
 
 ## Noch offen
-Passwort vergessen für den Trainer, Push-Nachrichten, Test mit echtem Supabase-Projekt.
+Passwort vergessen für den Trainer, Test mit echtem Supabase-Projekt.

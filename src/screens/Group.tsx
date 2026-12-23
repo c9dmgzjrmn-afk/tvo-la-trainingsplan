@@ -1,31 +1,45 @@
 import { useState } from 'react'
-import type { Session } from '../types'
+import type { Session, Team } from '../types'
 import { useApp } from '../lib/context'
-import { daysAgo, when } from '../lib/format'
+import { daysAgo, uid, when } from '../lib/format'
 import { athletePlans, periodText } from '../lib/period'
-import { compliance } from '../lib/stats'
+import { compliance, streak } from '../lib/stats'
 import { Confirm, Head, Icon, Seg, Sheet } from '../components/ui'
 import { Progress } from '../components/Progress'
 import { SessionRow } from '../components/SessionView'
 
 export const byDate = (a: Session, b: Session) => b.startedAt.localeCompare(a.startedAt)
 
+// damit man nach einem Athletenprofil wieder in derselben Gruppe landet
+let lastTeam: string | null = null
+
 export function GroupScreen({ openAthlete, openSession, openSettings }: { openAthlete: (id: string) => void; openSession: (id: string) => void; openSettings: () => void }) {
   const { data, store, act } = useApp()
   const [adding, setAdding] = useState(false)
-  const sessions = [...data.sessions].sort(byDate)
+  const [teamId, setTeam] = useState<string | null>(lastTeam)
+  const [edit, setEdit] = useState<Team | 'new' | null>(null)
+  const pick = (id: string | null) => { lastTeam = id; setTeam(id) }
+  const team = data.teams.find((t) => t.id === teamId)
+  const athletes = team ? data.athletes.filter((a) => team.members.includes(a.id)) : data.athletes
+  const sessions = data.sessions.filter((s) => !team || team.members.includes(s.athleteId)).sort(byDate)
   const week = sessions.filter((s) => daysAgo(s.startedAt) < 7)
   const active = new Set(week.map((s) => s.athleteId)).size
   return (
     <>
       <Head logo title={data.group.name} action={<button className="ib" onClick={openSettings} aria-label="Einstellungen"><Icon name="gear" /></button>}>
-        <p className="lead"><strong>{active} von {data.athletes.length}</strong> haben in den letzten 7 Tagen trainiert</p>
+        <p className="lead"><strong>{active} von {athletes.length}</strong> haben in den letzten 7 Tagen trainiert</p>
       </Head>
       <div className="body">
         <div className="title"><h2>Athleten</h2><button className="btn small" onClick={() => setAdding(true)}><Icon name="plus" />Athlet</button></div>
+        {(data.athletes.length > 0 || data.teams.length > 0) && <div className="chips">
+          {data.teams.length > 0 && <button aria-pressed={!team} onClick={() => pick(null)}>Alle</button>}
+          {data.teams.map((t) => <button key={t.id} aria-pressed={t === team} onClick={() => pick(t.id)}>{t.name}</button>)}
+          <button className="dashed" onClick={() => setEdit('new')}>Neue Gruppe</button></div>}
+        {team && <button className="btn small start" onClick={() => setEdit(team)}>Gruppe bearbeiten</button>}
+        {team && !athletes.length && <p className="empty">In dieser Gruppe ist noch niemand.</p>}
         {!data.athletes.length && <p className="empty">Lege deine Athleten an. Jeder bekommt einen eigenen Code für sein Handy.</p>}
         <div className="list">
-          {data.athletes.map((a) => {
+          {athletes.map((a) => {
             const own = sessions.filter((s) => s.athleteId === a.id), last = own[0]
             const weeks = [3, 2, 1, 0].map((w) => own.filter((s) => Math.floor(daysAgo(s.startedAt) / 7) === w).length)
             return (
@@ -44,9 +58,28 @@ export function GroupScreen({ openAthlete, openSession, openSettings }: { openAt
           <div className="list">{sessions.slice(0, 8).map((s) => <SessionRow key={s.id} s={s} name={data.athletes.find((a) => a.id === s.athleteId)?.name ?? ''} onClick={() => openSession(s.id)} />)}</div>
           <p className="hint">Prozent: Anteil der Sätze, die das SOLL erreicht haben</p></>}
       </div>
-      {adding && <NameSheet title="Neuer Athlet" hint="Vorname oder Spitzname genügt." action="Anlegen" onClose={() => setAdding(false)}
-        onSave={(n) => act(() => store.addAthlete(n), `${n} ist angelegt. Den Code findest du im Profil.`)} />}
+      {edit && <TeamSheet team={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} onSaved={pick} />}
+      {adding && <NameSheet title="Neuer Athlet" hint={`Vorname oder Spitzname genügt.${team ? ` Kommt direkt in die Gruppe ${team.name}.` : ''}`} action="Anlegen" onClose={() => setAdding(false)}
+        onSave={(n) => act(() => store.addAthlete(n, team), `${n} ist angelegt. Den Code findest du im Profil.`)} />}
     </>
+  )
+}
+
+function TeamSheet({ team, onClose, onSaved }: { team?: Team; onClose: () => void; onSaved: (id: string | null) => void }) {
+  const { data, store, act } = useApp()
+  const [t, setT] = useState<Team>(team ?? { id: uid(), name: '', members: [] })
+  const [ask, setAsk] = useState(false)
+  if (ask) return <Confirm title={`Gruppe ${t.name} löschen?`} text="Die Athleten und ihre Pläne bleiben erhalten." action="Löschen" onClose={() => setAsk(false)} onYes={async () => { if (await act(() => store.deleteTeam(t.id), 'Gruppe gelöscht.')) { onSaved(null); onClose() } }} />
+  return (
+    <Sheet title={team ? 'Gruppe bearbeiten' : 'Neue Gruppe'} onClose={onClose}>
+      <form onSubmit={async (e) => { e.preventDefault(); if (t.name.trim() && (await act(() => store.saveTeam({ ...t, name: t.name.trim() }), 'Gruppe gespeichert.'))) { onSaved(t.id); onClose() } }}>
+        <label className="field">Name<input id="team-name" required maxLength={40} placeholder="z. B. U18+ Mädels" value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} /></label>
+        <div className="field">Wer gehört dazu?<div className="chips">{data.athletes.map((a) => <button key={a.id} type="button" aria-pressed={t.members.includes(a.id)} onClick={() => setT({ ...t, members: t.members.includes(a.id) ? t.members.filter((x) => x !== a.id) : [...t.members, a.id] })}>{a.name}</button>)}</div>
+          <small>Wer dazukommt, erhält automatisch die Pläne der Gruppe. Wer rausgeht, verliert sie.</small></div>
+        <button className="btn primary wide">Speichern</button>
+        {team && <button type="button" className="btn wide danger-text" onClick={() => setAsk(true)}>Gruppe löschen</button>}
+      </form>
+    </Sheet>
   )
 }
 
@@ -83,10 +116,11 @@ export function AthleteScreen({ id, back, openSession, openPlan }: { id: string;
   }
   return (
     <>
-      <Head title={a.name} back={back}>
+      <Head title={a.name} sub={data.teams.filter((t) => t.members.includes(id)).map((t) => t.name).join(', ')} back={back}>
         <dl className="facts on-head">
           <div><dt>Trainings in 4 Wochen</dt><dd>{month.length}</dd></div>
           <div><dt>Sätze nach SOLL</dt><dd>{pct === null ? 'offen' : `${pct} %`}</dd></div>
+          <div><dt>Wochen in Folge</dt><dd>{streak(own)}</dd></div>
           <div><dt>Zuletzt</dt><dd>{own[0] ? when(own[0].startedAt) : 'noch nie'}</dd></div>
         </dl>
       </Head>

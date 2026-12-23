@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Session } from '../types'
 import { num, shortDate } from '../lib/format'
-import { METRICS, progress, trainedExercises, type Metric, type Point } from '../lib/stats'
-import { Seg } from './ui'
+import { bests, METRICS, progress, trainedExercises, type Metric, type Point } from '../lib/stats'
+import { Icon, Seg } from './ui'
 
 /** Entwicklung einer Übung: IST als Linie, SOLL gestrichelt */
 export function Progress({ sessions }: { sessions: Session[] }) {
@@ -37,6 +37,8 @@ export function Progress({ sessions }: { sessions: Session[] }) {
           </details>
         </>
       ) : <p className="empty">Für diese Kennzahl gibt es noch keine Werte. Sie braucht Sätze mit höchstens 10 Wiederholungen.</p>}
+      <section className="bests"><h3><Icon name="star" />Bestleistungen</h3>
+        <ul>{bests(sessions).map((b) => <li key={b.id}><span>{b.name}</span><span><b>{b.text}</b> <small>{shortDate(b.at)}</small></span></li>)}</ul></section>
     </div>
   )
 }

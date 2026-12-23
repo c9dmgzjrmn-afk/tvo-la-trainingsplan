@@ -1,11 +1,11 @@
 import type { Session } from '../types'
 import { longDate, minutes, num, setText } from '../lib/format'
-import { compliance, setMet, volume } from '../lib/stats'
+import { compliance, records, setMet, volume } from '../lib/stats'
 import { Icon } from './ui'
 
 /** Ein Training mit SOLL und IST nebeneinander */
-export function SessionView({ s }: { s: Session }) {
-  const c = compliance(s), vol = volume(s.entries)
+export function SessionView({ s, sessions }: { s: Session; sessions: Session[] }) {
+  const best = records(sessions, s), c = compliance(s), vol = volume(s.entries)
   return (
     <>
       <dl className="facts">
@@ -16,6 +16,8 @@ export function SessionView({ s }: { s: Session }) {
       </dl>
       <p className="hint">{longDate(s.startedAt)}{s.finishedAt ? '' : ', noch nicht beendet'}</p>
       {s.note && <blockquote>{s.note}</blockquote>}
+      {best.length > 0 && <section className="bests"><h3><Icon name="star" />{best.length === 1 ? 'Neue Bestleistung' : `${best.length} neue Bestleistungen`}</h3>
+        <ul>{best.map((b) => <li key={b.id}><span>{b.name}</span><span><b>{b.text}</b> <small>vorher {b.before}</small></span></li>)}</ul></section>}
       {s.entries.map((e) => (
         <section key={e.itemId} className="result">
           <h3>{e.name}</h3>

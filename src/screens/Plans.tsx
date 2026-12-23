@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Assignment, Exercise, Plan, PlanItem, SetSpec } from '../types'
+import type { Assignment, Exercise, Plan, PlanItem, SetSpec, Team } from '../types'
 import { useApp } from '../lib/context'
 import { DAYS, isUniform, repUnit, setText, setsText, uid } from '../lib/format'
 import { lastSets } from '../lib/stats'
@@ -20,6 +20,7 @@ export function PlansScreen({ open }: { open: (id: string | null, copyOf?: strin
       <div className="body">
         {!plans.length && <p className="empty">Noch kein Plan. Lege den ersten an: Übungen wählen, SOLL eintragen, Athleten zuteilen.</p>}
         {plans.map((p) => {
+          const teams = data.teams.filter((t) => p.teams.includes(t.id)).map((t) => t.name).join(', ')
           const n = data.assignments.filter((a) => a.planId === p.id).length
           return (
             <article key={p.id} className={`plan ${p.active ? '' : 'off'}`}>
@@ -27,6 +28,7 @@ export function PlansScreen({ open }: { open: (id: string | null, copyOf?: strin
                 <h2>{p.title}</h2>
                 <p>{daysText(p.days)}, {n} {n === 1 ? 'Athlet' : 'Athleten'}{p.active ? '' : ', pausiert'}</p>
                 {(p.starts || p.ends) && <p>{periodText(period(p))}{phase(period(p)) === 'past' ? ', beendet' : phase(period(p)) === 'later' ? ', geplant' : ''}</p>}
+                {teams && <p>{teams}</p>}
                 {p.exclusive && <p>Ersetzt die anderen Pläne</p>}
                 <ul>{p.items.map((it) => { const e = data.exercises.find((x) => x.id === it.exerciseId); return e && <li key={it.id}><span>{e.name}</span><span>{setsText(it.sets, e.unit)}</span></li> })}</ul>
               </button>
@@ -51,7 +53,7 @@ export function PlanEditor({ id, copyOf, forAthlete, back }: { id: string | null
     if (kept) return kept
     const src = data.plans.find((p) => p.id === (id ?? copyOf))
     const asg = data.assignments.filter((a) => a.planId === src?.id)
-    const plan: Plan = src ? { ...structuredClone(src), id: id ?? uid(), title: id ? src.title : `${src.title} Kopie`.slice(0, 60) } : { id: uid(), title: '', note: '', days: [], active: true, items: [], starts: null, ends: null, exclusive: false }
+    const plan: Plan = src ? { ...structuredClone(src), id: id ?? uid(), title: id ? src.title : `${src.title} Kopie`.slice(0, 60) } : { id: uid(), title: '', note: '', days: [], active: true, items: [], starts: null, ends: null, exclusive: false, teams: [] }
     return {
       plan, dirty: false, assigned: src ? asg.map((a) => a.athleteId) : forAthlete ? [forAthlete] : data.athletes.map((a) => a.id),
       weights: Object.fromEntries(asg.map((a) => [a.athleteId, a.weights])), dates: Object.fromEntries(asg.map((a) => [a.athleteId, { starts: a.starts, ends: a.ends }])), split: plan.items.filter((i) => !isUniform(i.sets)).map((i) => i.id),
@@ -65,6 +67,12 @@ export function PlanEditor({ id, copyOf, forAthlete, back }: { id: string | null
   const setItem = (it: PlanItem, extra: Partial<Draft> = {}) => change({ plan: { ...plan, items: plan.items.map((x) => (x.id === it.id ? it : x)) }, ...extra })
   const people = data.athletes.filter((a) => d.assigned.includes(a.id))
   const ownDates = people.filter((a) => d.dates[a.id]?.starts || d.dates[a.id]?.ends).length
+  const setTeam = (t: Team) => {
+    const on = !plan.teams.includes(t.id), teams = on ? [...plan.teams, t.id] : plan.teams.filter((x) => x !== t.id)
+    // Beim Abwählen bleibt, wer noch über eine andere gewählte Gruppe dabei ist
+    const stay = new Set(data.teams.filter((x) => teams.includes(x.id)).flatMap((x) => x.members))
+    change({ plan: { ...plan, teams }, assigned: on ? [...new Set([...d.assigned, ...t.members])] : d.assigned.filter((a) => !t.members.includes(a) || stay.has(a)) })
+  }
   const leave = () => { drafts.delete(key); back() }
 
   const save = async () => {
@@ -97,8 +105,11 @@ export function PlanEditor({ id, copyOf, forAthlete, back }: { id: string | null
       <div className="body">
         <label className="field">Name<input id="plan-title" maxLength={60} placeholder="z. B. Maximalkraft Beine" value={plan.title} onChange={(e) => setPlan({ title: e.target.value })} /></label>
         <div className="field">Trainingstage<div className="days">{DAYS.map((t, i) => <button key={t} aria-pressed={plan.days.includes(i + 1)} onClick={() => setPlan({ days: plan.days.includes(i + 1) ? plan.days.filter((x) => x !== i + 1) : [...plan.days, i + 1] })}>{t}</button>)}</div><small>Ohne Tag ist der Plan jederzeit dran.</small></div>
-        <div className="field">Für wen?<div className="chips">
-          {data.athletes.length > 1 && <button aria-pressed={people.length === data.athletes.length} onClick={() => change({ assigned: people.length === data.athletes.length ? [] : data.athletes.map((a) => a.id) })}>Alle</button>}
+        <div className="field">Für wen?
+          {data.teams.length > 0 && <><div className="chips" role="group" aria-label="Gruppen">{data.teams.map((t) => <button key={t.id} aria-pressed={plan.teams.includes(t.id)} onClick={() => setTeam(t)}>{t.name}</button>)}</div>
+            <small>Wer später in eine gewählte Gruppe kommt, erhält den Plan automatisch.</small></>}
+          <div className="chips" role="group" aria-label="Athleten">
+          {data.athletes.length > 1 && <button aria-pressed={people.length === data.athletes.length} onClick={() => change(people.length === data.athletes.length ? { assigned: [], plan: { ...plan, teams: [] } } : { assigned: data.athletes.map((a) => a.id) })}>Alle</button>}
           {data.athletes.map((a) => <button key={a.id} aria-pressed={d.assigned.includes(a.id)} onClick={() => change({ assigned: d.assigned.includes(a.id) ? d.assigned.filter((x) => x !== a.id) : [...d.assigned, a.id] })}>{a.name}</button>)}
           {!data.athletes.length && <small>Du hast noch keine Athleten angelegt.</small>}</div></div>
 

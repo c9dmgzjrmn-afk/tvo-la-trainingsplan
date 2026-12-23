@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Plan, Session, SetResult } from '../types'
 import { useApp } from '../lib/context'
 import { daysAgo, num, setText, setsText, uid, weekday, when } from '../lib/format'
-import { lastSets, personalSets, startSession } from '../lib/stats'
+import { beaten, lastSets, personalSets, records, setsBefore, startSession, streak } from '../lib/stats'
 import { HowTo } from '../components/HowTo'
 import { Barbell } from '../components/Barbell'
 import { Confirm, Head, Icon, Sheet, Stepper } from '../components/ui'
@@ -19,6 +19,7 @@ export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: s
   const now = mine.filter((x) => x.state === 'now').map((x) => x.plan), soon = mine.filter((x) => x.state === 'later')
   const replaced = mine.some((x) => x.state === 'replaced')
   const due = now.filter((p) => p.days.includes(today) || !p.days.length), later = now.filter((p) => !due.includes(p))
+  const weeks = streak(data.sessions)
   const start = (p: Plan) => {
     const s = startSession(uid(), p, data.assignments.find((a) => a.planId === p.id), data.exercises, data.me!, data.sessions)
     putSession(s); openWorkout(s.id)
@@ -38,6 +39,7 @@ export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: s
     <>
       <Head logo title={`Hallo ${me?.name ?? ''}`} action={<button className="ib" onClick={openSettings} aria-label="Einstellungen"><Icon name="gear" /></button>}>
         <p className="lead">{due.some((p) => p.days.length && !doneToday(p)) ? 'Heute steht Krafttraining an.' : 'Heute ist kein fester Trainingstag.'}</p>
+        {weeks > 1 && <p className="streak"><Icon name="flame" /><strong>{weeks} Wochen in Folge</strong> trainiert</p>}
       </Head>
       <div className="body">
         {open && <article className="plan resume"><div className="plan-main"><h2>{open.planTitle}</h2><p>Begonnen {when(open.startedAt)}, {open.entries.flatMap((e) => e.sets).filter((x) => x.done).length} von {open.entries.flatMap((e) => e.sets).length} Sätzen eingetragen</p></div><button className="btn primary wide" onClick={() => openWorkout(open.id)}>Weiter trainieren</button></article>}
@@ -52,7 +54,7 @@ export function TrainScreen({ openWorkout, openSettings }: { openWorkout: (id: s
 }
 
 export function WorkoutScreen({ session, back }: { session: Session; back: () => void }) {
-  const { data, store, act, putSession } = useApp()
+  const { data, store, act, putSession, celebrate } = useApp()
   // Der eigene Stand zählt, damit ein Nachladen im Hintergrund nichts überschreibt
   const [s, setS] = useState(session)
   const [sel, setSel] = useState<[number, number] | null>(null)
@@ -76,6 +78,9 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
     put({ ...s, entries: s.entries.map((e, i) => (i !== ei ? e : { ...e, sets: e.sets.map((x, k) =>
       k === si ? { ...x, done: true } : k > si && !x.done && x.targetWeight === null ? { ...x, weight: w } : x) })) })
     setSel(null)
+    const e = s.entries[ei], x = e.sets[si]
+    const old = fresh && beaten(x, [...setsBefore(data.sessions, s, e.exerciseId), ...s.entries.filter((o) => o.exerciseId === e.exerciseId).flatMap((o) => o.sets).filter((o) => o !== x)], e.unit)
+    if (old) celebrate('Neue Bestleistung!', `${e.name}: ${setText(x.reps, x.weight, e.unit)}, vorher ${setText(old.reps, old.weight, e.unit)}`)
     const rest = s.entries[ei].rest
     if (fresh && rest && done + 1 < all.length) setRestEnd(Date.now() + rest * 1000)
   }
@@ -121,7 +126,12 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
         <button className="btn wide danger-text" onClick={() => setDiscard(true)}>Training verwerfen</button>
       </div>
       {restEnd && <Rest key={restEnd} end={restEnd} onStop={() => setRestEnd(null)} onMore={() => setRestEnd(restEnd + 30000)} />}
-      {finish && <FinishSheet s={s} open={all.length - done} onClose={() => setFinish(false)} onDone={(x) => { put({ ...s, ...x, finishedAt: new Date().toISOString() }); back() }} />}
+      {finish && <FinishSheet s={s} open={all.length - done} onClose={() => setFinish(false)} onDone={(x) => {
+        const n = { ...s, ...x, finishedAt: new Date().toISOString() }, others = data.sessions.filter((o) => o.id !== s.id)
+        const weeks = streak([...others, n])
+        put(n); back()
+        if (weeks > 1 && weeks > streak(others)) celebrate(`${weeks} Wochen in Folge!`, 'Stark, dass du dranbleibst.')
+      }} />}
       {discard && <Confirm title="Training verwerfen?" text="Alle Eingaben von diesem Training werden gelöscht." action="Verwerfen" onClose={() => setDiscard(false)} onYes={async () => { if (await act(() => store.deleteSession(s.id), 'Training verworfen.')) back() }} />}
     </>
   )
@@ -144,8 +154,10 @@ function Rest({ end, onStop, onMore }: { end: number; onStop: () => void; onMore
 function FinishSheet({ s, open, onClose, onDone }: { s: Session; open: number; onClose: () => void; onDone: (x: { rpe: number | null; note: string }) => void }) {
   const [rpe, setRpe] = useState<number | null>(s.rpe)
   const [note, setNote] = useState(s.note)
+  const best = records(useApp().data.sessions, s)
   return (
     <Sheet title="Training beenden" onClose={onClose}>
+      {best.length > 0 && <p className="best-line"><Icon name="star" />{best.length === 1 ? `Neue Bestleistung: ${best[0].name}` : `${best.length} neue Bestleistungen: ${best.map((b) => b.name).join(', ')}`}</p>}
       {open > 0 && <p>{num(open)} {open === 1 ? 'Satz ist' : 'Sätze sind'} noch offen und {open === 1 ? 'zählt' : 'zählen'} als ausgelassen.</p>}
       <div className="field">Wie anstrengend war es?<div className="rpe">{Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <button key={n} aria-pressed={rpe === n} onClick={() => setRpe(rpe === n ? null : n)}>{n}</button>)}</div><small>1 ist sehr leicht, 10 ist das absolute Maximum.</small></div>
       <label className="field">Notiz für den Trainer<textarea id="finish-note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>

@@ -2,7 +2,9 @@ export type Unit = 'kg' | 'bw' | 'sec'
 export interface Group { id: string; name: string }
 export interface Athlete { id: string; name: string; code?: string; connected: boolean }
 /** bar: Übung mit Scheiben auf einer Stange. Eingetragen werden nur die Scheiben, ohne Stange. */
-export interface Exercise { id: string; name: string; category: string; unit: Unit; bar: boolean; archived: boolean; cues: string; videos: string[] }
+export interface Exercise { id: string; name: string; category: string; unit: Unit; bar: boolean; archived: boolean; cues: string; videos: string[]
+  /** Kennungen der Bilder, Inhalt über store.image */
+  images: string[] }
 /** reps bedeutet bei unit "sec" Sekunden */
 export interface SetSpec { reps: number; weight: number | null }
 export interface PlanItem { id: string; exerciseId: string; sets: SetSpec[]; rest: number | null; note: string }
@@ -10,7 +12,14 @@ export interface Plan { id: string; title: string; note: string; days: number[];
   /** Zeitraum als JJJJ-MM-TT, null = offen */
   starts: string | null; ends: string | null
   /** ersetzt in seinem Zeitraum alle anderen Pläne */
-  exclusive: boolean }
+  exclusive: boolean
+  /** Trainingsgruppen, für die der Plan gedacht ist. Wer neu dazukommt, erhält ihn automatisch. */
+  teams: string[] }
+export interface Team { id: string; name: string; members: string[] }
+/** Erinnerung am Trainingstag, Uhrzeit als HH:MM */
+export interface Reminder { time: string; dayBefore: boolean }
+/** install: iPhone, App liegt noch nicht auf dem Home-Bildschirm. setup: Server fehlt noch */
+export interface ReminderState { can: 'yes' | 'install' | 'no' | 'setup'; value: Reminder | null }
 /** weights: Übung im Plan -> eigenes Gewicht je Satz, null = Gewicht aus dem Plan */
 export interface Assignment { planId: string; athleteId: string; weights: Record<string, (number | null)[]>
   /** eigener Zeitraum, null = wie im Plan */
@@ -28,6 +37,7 @@ export interface Data {
   group: Group
   coaches: Coach[]
   athletes: Athlete[]
+  teams: Team[]
   exercises: Exercise[]
   plans: Plan[]
   assignments: Assignment[]
@@ -49,11 +59,18 @@ export interface Store {
   renameCoach(name: string): Promise<void>
   removeCoach(id: string): Promise<void>
   signOut(): Promise<void>
-  addAthlete(name: string): Promise<void>
+  addAthlete(name: string, team?: Team): Promise<void>
   renameAthlete(id: string, name: string): Promise<void>
   resetCode(id: string): Promise<void>
   deleteAthlete(id: string): Promise<void>
-  saveExercise(e: Exercise): Promise<void>
+  /** added: neue Bilder, Kennung -> Bild als data-URL */
+  saveExercise(e: Exercise, added: Record<string, string>): Promise<void>
+  image(id: string): Promise<string>
+  saveTeam(t: Team): Promise<void>
+  deleteTeam(id: string): Promise<void>
+  reminder(): Promise<ReminderState>
+  setReminder(r: Reminder | null): Promise<void>
+  testReminder(): Promise<void>
   savePlan(p: Plan, a: Assignment[]): Promise<void>
   deletePlan(id: string): Promise<void>
   saveSession(s: Session): Promise<void>
