@@ -1,5 +1,7 @@
 # LA Trainingsplan
 
+Online: https://c9dmgzjrmn-afk.github.io/tvo-la-trainingsplan/
+
 Trainings-App für eine Leichtathletik-Gruppe: Der Trainer stellt Pläne mit Sätzen, Wiederholungen und Gewicht ein (SOLL),
 die Athleten tragen beim Training ihr IST ein, der Trainer sieht Ergebnisse und Entwicklung.
 Web-App (PWA) für Android und iPhone, Technik: Vite, React, TypeScript, Supabase.
