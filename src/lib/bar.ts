@@ -17,13 +17,14 @@ export const withBarLine = (cues: string, bar: number | null) =>
 
 // Bei Kurzhanteln steht ebenfalls im Infotext, was gemeint ist: das Gewicht pro Hantel oder beide zusammen
 export const HANDS: Record<Hands, string> = { each: 'Gewicht pro Hantel eintragen', both: 'Gewicht beider Hanteln zusammen eintragen' }
-const HANDS_LINE = /^Gewicht (?:(pro|je) Hantel|beider Hanteln zusammen) eintragen *\n?/m
+const HANDS_LINE = /^Gewicht(?: beider Hanteln zusammen|[^\n]*? (pro|je) (?:Kurz)?hantel)\b[^\n]*\n?/im
 
 /** "je Hantel" ist der Text vor dem 28.12.2026. Seitdem zählt beim Schrägbankdrücken das Gesamtgewicht. */
 export function handsOf(name: string, cues: string): Hands | null {
   const line = HANDS_LINE.exec(cues)
   if (!line) return null
-  return line[1] === 'pro' || (line[1] === 'je' && !/^schrägbankdrücken/i.test(name)) ? 'each' : 'both'
+  const word = line[1]?.toLowerCase()
+  return word === 'pro' || (word === 'je' && !/schrägbank/i.test(name)) ? 'each' : 'both'
 }
 export const withoutHandsLine = (cues: string) => cues.replace(HANDS_LINE, '')
 export const withHandsLine = (cues: string, hands: Hands | null) =>
