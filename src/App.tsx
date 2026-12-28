@@ -3,6 +3,7 @@ import type { Data, Session, Status } from './types'
 import { Ctx, useApp as useCtx, type AppCtx } from './lib/context'
 import { demo, store as demoStore } from './lib/demoStore'
 import { isConfigured, store as liveStore } from './lib/supabaseStore'
+import { watchUpdates } from './lib/update'
 import { Coaches } from './screens/Coaches'
 import { ReminderSettings } from './screens/Reminder'
 import { Party, type Cheer } from './components/Party'
@@ -44,6 +45,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [cheer, setCheer] = useState<Cheer | null>(null)
+  const [fresh, setFresh] = useState(false)
+  useEffect(() => watchUpdates(() => setFresh(true)), [])
   const seq = useRef(0), timer = useRef(0)
 
   const toast = useCallback((m: string) => { setMsg(m); clearTimeout(timer.current); timer.current = window.setTimeout(() => setMsg(null), 3500) }, [])
@@ -86,6 +89,7 @@ export default function App() {
       {DEMO && data && <DemoBar data={data} />}
       {page}
       {cheer && <Party key={cheer.id} cheer={cheer} onDone={() => setCheer(null)} />}
+      {fresh && <div className="toast update" role="status"><span>Es gibt eine neue Version.</span><button onClick={() => location.reload()}>Neu laden</button></div>}
       {msg && <div className="toast" role="status">{msg}</div>}
     </>
   )
@@ -152,6 +156,7 @@ function Settings({ back, onSignedOut }: { back: () => void; onSignedOut: () => 
         <ReminderSettings />
         <p>{pending ? `${pending} ${pending === 1 ? 'Training wartet' : 'Trainings warten'} auf Internet und wird dann übertragen.` : 'Alles ist übertragen.'}</p>
         {DEMO ? <p className="hint">In der Demo gibt es keine Anmeldung.</p> : <button className="btn wide" onClick={() => void out()}>Abmelden</button>}
+        <p className="hint">Version vom {new Date(__BUILT__).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</p>
       </div></>
   )
 }

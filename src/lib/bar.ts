@@ -39,7 +39,8 @@ export const withHandsLine = (cues: string, hands: Hands | null) =>
  */
 export function toTotals(d: Data): Data {
   const exercises = d.exercises.map((e) => {
-    const bar = barWeight(e.bar, e.cues), hands = e.unit === 'kg' && bar === null ? handsOf(e.name, e.cues) : null
+    // Steht der Hantel-Hinweis im Infotext und keine Stange, sind es Kurzhanteln, auch wenn der Merker für die Stange gesetzt ist
+    const line = handsOf(e.name, e.cues), bar = line && !LINE.test(e.cues) ? null : barWeight(e.bar, e.cues), hands = bar === null ? line : null
     return { ...e, bar, hands, cues: withHandsLine(e.cues, hands) }
   })
   const byId = new Map(exercises.map((e) => [e.id, e]))

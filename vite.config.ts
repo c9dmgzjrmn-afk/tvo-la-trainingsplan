@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 // mode "demo": alles in eine Datei, ohne Service Worker, mit Beispieldaten.
 export default defineConfig(({ mode }) => ({
   base: './',
+  define: { __BUILT__: JSON.stringify(new Date().toISOString()) },
   build: mode === 'demo' ? { outDir: 'dist-demo', assetsInlineLimit: 1_000_000, cssCodeSplit: false } : {},
   plugins: [
     react(),
