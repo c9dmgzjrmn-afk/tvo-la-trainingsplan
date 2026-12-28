@@ -124,6 +124,7 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
           return (
             <section key={e.itemId} className={`ex ${here ? 'here' : ''}`}>
               <div className="ex-head"><h2>{e.name}</h2><HowTo exercise={data.exercises.find((x) => x.id === e.exerciseId)} /></div>
+              {e.unit === 'kg' && e.hands && <p className="hands"><b>{e.hands === 'each' ? 'Gewicht pro Hantel' : 'Gewicht beider Hanteln zusammen'}</b></p>}
               {e.note && <p className="note">{e.note}</p>}
               {here && before && <p className="hint">Letztes Mal: {setsText(before, e.unit)}</p>}
               {offer && <div className="more"><p><b>Vorschlag: {lo === hi ? num(lo) : `${num(lo)} bis ${num(hi)}`} kg</b>Letztes Mal hast du alles geschafft. Probier 10 % mehr, wenn du dich fit fühlst.</p><button className="btn small" onClick={takeMore}>Übernehmen</button></div>}
@@ -140,7 +141,7 @@ export function WorkoutScreen({ session, back }: { session: Session; back: () =>
                   <div key={si} className="now" ref={now}>
                     <div className="soll"><span>Satz {si + 1} von {e.sets.length}</span><strong>SOLL {target}</strong></div>
                     {e.unit === 'kg' && e.bar && (x.weight ?? 0) > 0 && <Barbell weight={x.weight!} bar={e.bar} />}
-                    {e.unit === 'kg' && (e.bar || x.targetWeight === null) && <p className="hint">{x.targetWeight === null && 'Kein Gewicht vorgegeben. '}{e.bar ? `Trag das Gesamtgewicht ein: Stange (${num(e.bar)} kg) und alle Scheiben zusammen.` : 'Trag ein, was du nimmst.'}</p>}
+                    {e.unit === 'kg' && (e.bar || e.hands || x.targetWeight === null) && <p className="hint">{x.targetWeight === null && 'Kein Gewicht vorgegeben. '}{e.bar ? `Trag das Gesamtgewicht ein: Stange (${num(e.bar)} kg) und alle Scheiben zusammen.` : e.hands === 'each' ? 'Trag nur das Gewicht einer Hantel ein, nicht beide zusammen.' : e.hands ? `Zähl beide Hanteln zusammen.${x.weight ? ` Das sind ${num(x.weight / 2)} kg pro Hantel.` : ''}` : 'Trag ein, was du nimmst.'}</p>}
                     {e.unit === 'kg' && <Stepper label="Gewicht" unit="kg" step={2.5} value={x.weight ?? 0} onChange={(weight) => edit(ei, si, { weight })} />}
                     <Stepper label={e.unit === 'sec' ? 'Zeit' : 'Wiederholungen'} unit={e.unit === 'sec' ? 'Sek.' : 'Wdh.'} step={e.unit === 'sec' ? 5 : 1} integer value={x.reps} onChange={(reps) => edit(ei, si, { reps })} />
                     <button className="btn go wide" onClick={() => complete(ei, si)}><Icon name="check" />{x.done ? 'Übernehmen' : 'Satz fertig'}</button>

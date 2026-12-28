@@ -1,5 +1,5 @@
 import { setText } from './format'
-import type { Assignment, Entry, Exercise, Plan, Session, SetResult, Unit } from '../types'
+import type { Assignment, Entry, Exercise, Hands, Plan, Session, SetResult, Unit } from '../types'
 
 export function setMet(s: SetResult): boolean {
   return s.done && s.reps >= s.targetReps && (s.targetWeight === null || (s.weight ?? 0) >= s.targetWeight)
@@ -60,14 +60,14 @@ export function lastSets(sessions: Session[], exerciseId: string, exclude?: stri
   return best?.sets ?? null
 }
 
-export function trainedExercises(sessions: Session[]): { id: string; name: string; unit: Unit; count: number }[] {
-  const m = new Map<string, { id: string; name: string; unit: Unit; count: number }>()
+export function trainedExercises(sessions: Session[]): { id: string; name: string; unit: Unit; hands: Hands | null; count: number }[] {
+  const m = new Map<string, { id: string; name: string; unit: Unit; hands: Hands | null; count: number }>()
   for (const s of [...sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt)))
     for (const e of s.entries) {
       if (!e.sets.some((x) => x.done)) continue
       const cur = m.get(e.exerciseId)
       if (cur) cur.count++
-      else m.set(e.exerciseId, { id: e.exerciseId, name: e.name, unit: e.unit, count: 1 })
+      else m.set(e.exerciseId, { id: e.exerciseId, name: e.name, unit: e.unit, hands: e.hands ?? null, count: 1 })
     }
   return [...m.values()].sort((a, b) => b.count - a.count)
 }
@@ -81,7 +81,7 @@ export function startSession(id: string, plan: Plan, a: Assignment | undefined, 
       if (!ex) return []
       const last = lastSets(sessions, ex.id)
       return [{
-        itemId: it.id, exerciseId: ex.id, name: ex.name, unit: ex.unit, bar: ex.bar, rest: it.rest, note: it.note,
+        itemId: it.id, exerciseId: ex.id, name: ex.name, unit: ex.unit, bar: ex.bar, hands: ex.hands, rest: it.rest, note: it.note,
         sets: it.sets.map((s, i) => {
           const w = ex.unit === 'kg' ? (a?.weights[it.id]?.[i] ?? s.weight) : null
           return { targetReps: s.reps, targetWeight: w, reps: s.reps, weight: w ?? (ex.unit === 'kg' ? (last?.[i] ?? last?.at(-1))?.weight ?? ex.bar : null), done: false }

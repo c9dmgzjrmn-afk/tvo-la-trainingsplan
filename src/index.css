@@ -71,7 +71,7 @@ summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;
 summary::after{content:"";width:8px;height:8px;border:solid var(--mute);border-width:0 2px 2px 0;rotate:45deg;margin:-4px 4px 0}details[open]>summary::after{rotate:225deg;margin-top:4px}
 .person{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.person .grow{min-width:96px}.person small{display:block}.ws{display:flex;flex-wrap:wrap;gap:6px}.ws input{width:62px;min-height:44px}
 
-.workout{padding-bottom:110px;gap:22px}.ex{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.ex .note{margin:0}
+.workout{padding-bottom:110px;gap:22px}.ex{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.ex .note{margin:0}.hands{justify-self:start;padding:4px 10px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:15px}
 .set{display:flex;gap:12px;align-items:center;min-height:50px;padding:8px 14px;border:0;border-radius:10px;background:var(--panel);text-align:left;width:100%}.set>span:first-child{color:var(--mute);width:50px;flex:none}
 .tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none}.done .tick{background:var(--go);border-color:var(--go);color:#fff}.tick .icon{width:16px;stroke-width:3}
 .now{border:2px solid var(--ink);border-radius:16px;padding:14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);scroll-margin:20px}

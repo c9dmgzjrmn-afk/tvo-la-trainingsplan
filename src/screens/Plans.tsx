@@ -95,7 +95,7 @@ export function PlanEditor({ id, copyOf, forAthlete, back }: { id: string | null
   }
   const add = (ex: Exercise) => {
     const sets: SetSpec[] = Array.from({ length: 3 }, () => ({ reps: ex.unit === 'sec' ? 30 : 8, weight: null }))
-    setPlan({ items: [...plan.items, { id: uid(), exerciseId: ex.id, sets, rest: 90, note: '', total: true }] }); setPick(false)
+    setPlan({ items: [...plan.items, { id: uid(), exerciseId: ex.id, sets, rest: 90, note: '', total: true, hands: ex.hands }] }); setPick(false)
   }
   const moveItem = (i: number, by: number) => { const items = [...plan.items]; const [x] = items.splice(i, 1); items.splice(i + by, 0, x); setPlan({ items }) }
 
@@ -177,7 +177,7 @@ function ItemCard({ it, draft, first, last, onItem, onMove, onRemove, onWeight }
       <div className="grid4">
         <label>Sätze<NumInput integer label="Sätze" value={it.sets.length} onChange={(n) => n && count(n)} /></label>
         {!split && <label>{repUnit(ex.unit)}<NumInput integer label={repUnit(ex.unit)} value={s0.reps || null} onChange={(n) => all({ reps: n ?? 0 })} /></label>}
-        {!split && kg && <label>{ex.bar ? 'kg mit Stange' : 'kg'}<NumInput label="Gewicht in kg" placeholder="frei" value={s0.weight} onChange={(weight) => all({ weight })} /></label>}
+        {!split && kg && <label>{ex.bar ? 'kg mit Stange' : ex.hands === 'each' ? 'kg pro Hantel' : ex.hands ? 'kg, beide Hanteln' : 'kg'}<NumInput label="Gewicht in kg" placeholder="frei" value={s0.weight} onChange={(weight) => all({ weight })} /></label>}
         <label>Pause (Sek.)<NumInput integer label="Pause in Sekunden" placeholder="keine" value={it.rest} onChange={(rest) => onItem({ ...it, rest })} /></label>
       </div>
       {split && <div className="split">{it.sets.map((s, i) => (

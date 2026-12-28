@@ -28,6 +28,7 @@ export function Progress({ sessions }: { sessions: Session[] }) {
             <span>{pts.length > 1 ? `${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${num(Math.abs(diff))} ${unit} seit ${shortDate(pts[0].at)}` : 'erster Eintrag'}</span></div>
           <Chart pts={pts} unit={unit} />
           <div className="legend"><span><i className="l-ist" />IST</span><span><i className="l-soll" />SOLL</span></div>
+          {ex.hands && <p className="hint">{ex.hands === 'each' ? 'Gewicht pro Hantel.' : 'Gewicht beider Hanteln zusammen.'}</p>}
           {metric === 'max' && <p className="hint">Rechenwert nach Epley aus dem besten Satz mit höchstens 10 Wiederholungen. Kein getestetes Maximum.</p>}
           <details><summary>Werte als Tabelle</summary>
             <table><thead><tr><th>Datum</th><th>SOLL</th><th>IST</th></tr></thead>
