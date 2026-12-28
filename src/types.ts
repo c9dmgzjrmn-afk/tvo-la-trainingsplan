@@ -1,13 +1,15 @@
 export type Unit = 'kg' | 'bw' | 'sec'
 export interface Group { id: string; name: string }
 export interface Athlete { id: string; name: string; code?: string; connected: boolean }
-/** bar: Übung mit Scheiben auf einer Stange. Eingetragen werden nur die Scheiben, ohne Stange. */
-export interface Exercise { id: string; name: string; category: string; unit: Unit; bar: boolean; archived: boolean; cues: string; videos: string[]
+/** bar: Gewicht der Stange, null = keine Stange. Alle Gewichte in der App sind Gesamtgewichte mit Stange. */
+export interface Exercise { id: string; name: string; category: string; unit: Unit; bar: number | null; archived: boolean; cues: string; videos: string[]
   /** Kennungen der Bilder, Inhalt über store.image */
   images: string[] }
 /** reps bedeutet bei unit "sec" Sekunden */
 export interface SetSpec { reps: number; weight: number | null }
-export interface PlanItem { id: string; exerciseId: string; sets: SetSpec[]; rest: number | null; note: string }
+export interface PlanItem { id: string; exerciseId: string; sets: SetSpec[]; rest: number | null; note: string
+  /** gesetzt = Gewichte sind mit Stange, siehe lib/bar.ts */
+  total?: boolean }
 export interface Plan { id: string; title: string; note: string; days: number[]; active: boolean; items: PlanItem[]
   /** Zeitraum als JJJJ-MM-TT, null = offen */
   starts: string | null; ends: string | null
@@ -29,7 +31,7 @@ export interface Assignment { planId: string; athleteId: string; weights: Record
   /** eigener Zeitraum, null = wie im Plan */
   starts: string | null; ends: string | null }
 export interface SetResult { targetReps: number; targetWeight: number | null; reps: number; weight: number | null; done: boolean }
-export interface Entry { itemId: string; exerciseId: string; name: string; unit: Unit; bar: boolean; rest: number | null; note: string; sets: SetResult[] }
+export interface Entry { itemId: string; exerciseId: string; name: string; unit: Unit; bar: number | null; rest: number | null; note: string; sets: SetResult[] }
 export interface Session {
   id: string; athleteId: string; planId: string | null; planTitle: string
   startedAt: string; finishedAt: string | null; rpe: number | null; note: string; entries: Entry[]

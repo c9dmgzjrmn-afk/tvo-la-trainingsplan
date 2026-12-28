@@ -1,15 +1,16 @@
 import type { Assignment, Athlete, Data, Exercise, Plan, Reminder, Session, Store, Team, Unit } from '../types'
+import { toTotals } from './bar'
 import { uid } from './format'
 import { isoDay } from './period'
 import { startSession } from './stats'
 
 // Beispieldaten zum Ausprobieren. Alles bleibt in diesem Browser.
 const KEY = 'kraftraum-demo-1'
-const EX: [string, string, string, Unit, 20 | null][] = [
+const EX: [string, string, string, Unit, number | null][] = [
   ['knie', 'Kniebeuge', 'Beine', 'kg', 20], ['front', 'Frontkniebeuge', 'Beine', 'kg', 20], ['wade', 'Wadenheben', 'Beine', 'kg', null],
   ['kreuz', 'Kreuzheben', 'Hüfte und Rücken', 'kg', 20], ['hip', 'Hip Thrust', 'Hüfte und Rücken', 'kg', 20], ['nordic', 'Nordic Curls', 'Hüfte und Rücken', 'bw', null],
-  ['bank', 'Bankdrücken', 'Oberkörper', 'kg', 20], ['ruder', 'Langhantelrudern', 'Oberkörper', 'kg', 20], ['klimm', 'Klimmzüge', 'Oberkörper', 'bw', null],
-  ['umsetz', 'Umsetzen', 'Schnellkraft', 'kg', 20], ['kasten', 'Kastensprünge', 'Schnellkraft', 'bw', null], ['plank', 'Unterarmstütz', 'Rumpf', 'sec', null],
+  ['bank', 'Bankdrücken', 'Oberkörper', 'kg', 10], ['ruder', 'Langhantelrudern', 'Oberkörper', 'kg', 7.5], ['klimm', 'Klimmzüge', 'Oberkörper', 'bw', null],
+  ['umsetz', 'Umsetzen', 'Schnellkraft', 'kg', 7.5], ['kasten', 'Kastensprünge', 'Schnellkraft', 'bw', null], ['plank', 'Unterarmstütz', 'Rumpf', 'sec', null],
 ]
 const PEOPLE: [string, string, number][] = [['mia', 'Mia', 1], ['ben', 'Ben', 1.35], ['lea', 'Lea', 0.85], ['noah', 'Noah', 1.2], ['emma', 'Emma', 0.95]]
 const r25 = (x: number) => Math.round(x / 2.5) * 2.5
@@ -17,7 +18,7 @@ const same = (n: number, reps: number, weight: number | null) => Array.from({ le
 
 const HELP: Record<string, { cues: string; videos: string[] }> = {
   knie: { cues: 'Stange: 20 kg\nFüße etwa schulterbreit, Zehen leicht nach außen\nBauch anspannen, Rücken bleibt gerade\nKnie zeigen in Richtung der Zehen\nFersen bleiben am Boden', videos: ['https://www.youtube.com/results?search_query=kniebeuge+langhantel+technik'] },
-  hip: { cues: 'Stange: 7,5 kg\nSchulterblätter auf der Bankkante ablegen\nOben Po anspannen, nicht ins Hohlkreuz gehen', videos: [] },
+  hip: { cues: 'Stange: 20 kg\nSchulterblätter auf der Bankkante ablegen\nOben Po anspannen, nicht ins Hohlkreuz gehen', videos: [] },
 }
 const help = (id: string) => HELP[id] ?? { cues: '', videos: [] }
 
@@ -39,13 +40,13 @@ const demoTeams = (): Team[] => [{ id: 't1', name: 'U18+ Mädels', members: ['mi
 /** Workout ohne Geräte als Alternative */
 function addHome(d: Data) {
   const ex: [string, string, Unit, number][] = [['h1', 'Kniebeugen ohne Gewicht', 'bw', 15], ['h2', 'Hüftbrücke', 'bw', 15], ['h3', 'Liegestütze', 'bw', 10], ['h4', 'Wandsitz', 'sec', 30]]
-  d.exercises.push(...ex.map(([id, name, unit]) => ({ id, name, category: 'Zuhause', unit, bar: false, archived: false, images: [], cues: '', videos: [] })))
+  d.exercises.push(...ex.map(([id, name, unit]) => ({ id, name, category: 'Zuhause', unit, bar: null, archived: false, images: [], cues: '', videos: [] })))
   d.plans.push({ id: 'p4', title: 'Zuhause: Ganzkörper', note: 'Ohne Geräte. Vorher 5 Minuten aufwärmen.', days: [], active: true, ...open, teams: ['t1', 't2'], home: true, items: ex.map(([id, , , n]) => ({ id: `i-${id}`, exerciseId: id, sets: same(3, n, null), rest: 60, note: '' })) })
   d.assignments.push(...d.athletes.map((a) => ({ planId: 'p4', athleteId: a.id, weights: {}, starts: null, ends: null })))
 }
 
 function seed(): Data {
-  const exercises: Exercise[] = EX.map(([id, name, category, unit, bar]) => ({ id, name, category, unit, bar: bar !== null, archived: false, images: [], ...help(id) }))
+  const exercises: Exercise[] = EX.map(([id, name, category, unit, bar]) => ({ id, name, category, unit, bar, archived: false, images: [], ...help(id) }))
   const athletes: Athlete[] = PEOPLE.map(([id, name], i) => ({ id, name, code: ['K7MPX4WQ2N', 'R3HTB9YCUD', 'W8FNE5JKAV', 'P2XGS6MDHR', 'T9CVQ4BZ7E'][i], connected: i < 4 }))
   const today = new Date().getDay() || 7
   const other = ((today + 2) % 7) + 1
@@ -90,7 +91,7 @@ function seed(): Data {
       sessions.push(s)
     })
   })
-  const d: Data = { role: 'coach', me: null, group: { id: 'g', name: 'Leistungsgruppe U18' }, coaches: demoCoaches(), teams: demoTeams(), athletes, exercises, plans: [...plans, rehab.plan], assignments: [...assignments, rehab.asg], sessions }
+  const d: Data = { role: 'coach', me: null, group: { id: 'g', name: 'Leistungsgruppe U18' }, coaches: demoCoaches(), teams: demoTeams(), athletes, exercises, plans: [...plans, rehab.plan].map((p) => ({ ...p, items: p.items.map((i) => ({ ...i, total: true })) })), assignments: [...assignments, rehab.asg], sessions }
   addHome(d)
   return d
 }
@@ -108,6 +109,7 @@ if (db.plans.some((p) => p.starts === undefined)) {
   db.assignments = db.assignments.map((a) => ({ ...a, starts: null, ends: null }))
   if (db.athletes.some((a) => a.id === 'lea')) { const r = seedRehab(); db.plans.push(r.plan); db.assignments.push(r.asg) }
 }
+db = toTotals(db)
 let listener = () => {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* Browser ohne Speicher */ } }
 const commit = async (change?: () => void) => { change?.(); persist(); listener() }
@@ -128,7 +130,7 @@ function saveTeam(t: Team) {
 }
 
 export const demo = {
-  reset: () => commit(() => { const { role, me } = db; db = { ...seed(), role, me } }),
+  reset: () => commit(() => { const { role, me } = db; db = { ...toTotals(seed()), role, me } }),
   view: (me: string | null) => commit(() => { db.role = me ? 'athlete' : 'coach'; db.me = me }),
   people: () => db.athletes,
 }

@@ -1,3 +1,4 @@
+import { toTotals } from './bar'
 import { createClient, type AuthError, type PostgrestError } from '@supabase/supabase-js'
 import type { Data, Rank, Reminder, Session, Store, Team } from '../types'
 
@@ -69,8 +70,8 @@ function enqueue(id: string, session: Session | null) {
 /** Noch nicht übertragene Eingaben gehen vor */
 function withQueue(d: Data): Data {
   const q = read<Queue>(QUEUE, {})
-  return { ...d, coaches: d.coaches ?? [], teams: d.teams ?? [],
-    exercises: d.exercises.map((e) => ({ ...e, images: e.images ?? [] })), plans: d.plans.map((p) => ({ ...p, teams: p.teams ?? [], home: p.home ?? false })), sessions: [...d.sessions.filter((s) => !(s.id in q)), ...Object.values(q).flatMap((x) => (x.session && (d.role === 'coach' || x.session.athleteId === d.me) ? [x.session] : []))] }
+  return toTotals({ ...d, coaches: d.coaches ?? [], teams: d.teams ?? [],
+    exercises: d.exercises.map((e) => ({ ...e, images: e.images ?? [] })), plans: d.plans.map((p) => ({ ...p, teams: p.teams ?? [], home: p.home ?? false })), sessions: [...d.sessions.filter((s) => !(s.id in q)), ...Object.values(q).flatMap((x) => (x.session && (d.role === 'coach' || x.session.athleteId === d.me) ? [x.session] : []))] })
 }
 
 async function allSessions() {
@@ -145,7 +146,7 @@ async function fetchData(): Promise<Data | null> {
     coaches: coachRows.map((c) => ({ id: c.user_id, name: c.name, me: c.user_id === user.id, founder: c.user_id === groups[0].coach_id })),
     athletes: athletes.map((a) => ({ id: a.id, name: a.name, connected: Boolean(a.user_id), code: codes.find((c) => c.athlete_id === a.id)?.code })),
     teams: teams.map((t) => ({ id: t.id, name: t.name, members: members.filter((m) => m.team_id === t.id).map((m) => m.athlete_id) })),
-    exercises: exercises.map((e) => ({ id: e.id, name: e.name, category: e.category, unit: e.unit, bar: e.bar !== null, archived: e.archived, cues: e.cues, videos: e.videos, images: images.filter((i) => i.exercise_id === e.id).map((i) => i.id) })),
+    exercises: exercises.map((e) => ({ id: e.id, name: e.name, category: e.category, unit: e.unit, bar: e.bar, archived: e.archived, cues: e.cues, videos: e.videos, images: images.filter((i) => i.exercise_id === e.id).map((i) => i.id) })),
     plans: plans.map((p) => ({ id: p.id, title: p.title, note: p.note, days: p.days, active: p.active, items: p.items, starts: p.starts, ends: p.ends, exclusive: p.exclusive, teams: p.teams ?? [], home: p.home ?? false })),
     assignments: assignments.map((a) => ({ planId: a.plan_id, athleteId: a.athlete_id, weights: a.weights, starts: a.starts, ends: a.ends })),
     sessions: sessions.map((s) => ({
